@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.concept_demo_started": {
+      "event_schema_version": 1,
+      "description": "A visitor begins or replays the simulated concept demo, excluding pause and resume.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    "project.voice_captions_enabled": {
+      "event_schema_version": 1,
+      "description": "A visitor switches optional concept-demo voice captions on.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    }
+  }
+}

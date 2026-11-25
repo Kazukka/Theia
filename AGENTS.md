@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep the informational website at the index route with in-page section anchors because this project explicitly requests one scrolling page.
+- Keep scripted demo data in a browser-safe module and render its playback in a Radix dialog; this separates the simulated experience from real camera or detection capabilities.
+- Use global semantic design tokens for website styling and generated asset pointers for artwork so the presentation remains consistent and media stays out of the repository.
