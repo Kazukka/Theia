@@ -31,4 +31,4 @@ use the editor.
 
 - Keep the informational website at the index route with in-page section anchors because this project explicitly requests one scrolling page.
 - Keep scripted demo data in a browser-safe module and render its playback in a Radix dialog; this separates the simulated experience from real camera or detection capabilities.
-- Use global semantic design tokens for website styling and generated asset pointers for artwork so the presentation remains consistent and media stays out of the repository.
+- Use global semantic design tokens for website styling; bundle the hero illustration locally and retain its generated asset pointer as provenance so it renders on independent hosting.

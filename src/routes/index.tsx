@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, AudioLines, Camera, Check, CircleCheck, DoorClos
 import { Button } from "@/components/ui/button";
 import { ConceptDemo } from "@/components/concept-demo";
 import { developmentPhases } from "@/lib/theia-demo";
-import walkingArt from "@/assets/theia-walk.png.asset.json";
+import walkingArt from "@/assets/theia-walk.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -52,7 +52,7 @@ function Index() {
       </div></header>
 
       <section className="hero" aria-labelledby="hero-title">
-        <img className="hero-art" src={walkingArt.url} alt="Watercolor illustration of a young person with earphones and a white cane walking along a leafy neighborhood path." fetchPriority="high" />
+        <img className="hero-art" src={walkingArt} alt="Watercolor illustration of a young person with earphones and a white cane walking along a leafy neighborhood path." fetchPriority="high" />
         <div className="page-width hero-inner"><div className="hero-copy">
           <span className="eyebrow">A visual companion. A human idea.</span>
           <h1 id="hero-title">Theia.</h1>
