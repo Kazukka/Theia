@@ -75,19 +75,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Theia — A little more of the world" },
-      { name: "description", content: "Ankit’s student project exploring an AI visual companion for blind and visually impaired people." },
+      { title: "Theia — An AI visual companion" },
+      { name: "description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
       { name: "author", content: "Ankit" },
-      { property: "og:title", content: "Theia — A little more of the world" },
-      { property: "og:description", content: "A thoughtful visual companion in early development. Made by Ankit." },
+      { property: "og:title", content: "Theia — An AI visual companion" },
+      { property: "og:description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Theia — An AI visual companion" },
+      { name: "twitter:description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

@@ -8,12 +8,14 @@ import walkingArt from "@/assets/theia-walk.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
-    { title: "Theia — A little more of the world, by your side" },
-    { name: "description", content: "Meet Theia, Ankit’s early-development AI visual companion for blind and visually impaired people. Explore the idea, its principles, and a clearly simulated concept demo." },
-    { property: "og:title", content: "Theia — A little more of the world, by your side" },
-    { property: "og:description", content: "A warm, honest look at a student project supporting the white cane. Camera capture works today; detection and voice are planned." },
+    { title: "Theia — An AI visual companion" },
+    { name: "description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
+    { property: "og:title", content: "Theia — An AI visual companion" },
+    { property: "og:description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Theia — An AI visual companion" },
+      { name: "twitter:description", content: "Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice." },
   ] }),
   component: Index,
 });

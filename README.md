@@ -1,24 +1,50 @@
-# Screenshot to Screen
+# Theia — Website
 
-Implement exactly the screenshot and nothing else
+Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice. This repository is the informational website that explains the idea, shows how the device will work, and includes a simulated concept demo.
 
-This project was built with [Lovable](https://lovable.dev).
+## Project status
 
-## Build with Lovable
+Theia is in early development. Camera capture (Phase 1) works. Object detection, facial expressions, speech and conversation are planned. The demo on this site is a simulation, not the live product.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/7ae68cb4-12d5-4bde-adac-44f5e541a129).
+## What's on the site
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+- **Hero** — introduction to Theia and a current-status band
+- **The idea** — what a white cane can and can't tell you
+- **Meet Theia** — the companion experience being worked towards
+- **How it works** — the planned camera → vision → voice pipeline
+- **Everyday moments** — imagined example situations
+- **Principles** — supports the cane, never identifies people, honest about uncertainty
+- **The journey** — development phases and what's done
+- **Concept demo** — a scripted, simulated room scene with captions and optional voice
 
-## Development
+## Tech stack
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- TanStack Start (React 19, TanStack Router) with Vite 7
+- TypeScript
+- Tailwind CSS v4
+- Radix UI primitives and lucide-react icons
+- TanStack Query
+- Vitest and Testing Library for tests
+
+## Run locally
+
+This project uses [Bun](https://bun.sh).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone https://github.com/Kazukka/Theia.git
+cd Theia
+bun install
+bun run dev
 ```
+
+Run the tests with `bun run test`.
+
+## Related
+
+The main Theia device software is a separate Python project (OpenCV for camera capture, YOLO object detection planned).
+
+## Built with Lovable
+
+This website was built with [Lovable](https://lovable.dev).
+
+Third-year engineering mini project by Ankit.
