@@ -1,4 +1,4 @@
-# Theia — Website
+# Theia 
 
 Theia is an AI visual companion that helps blind and visually impaired people understand their surroundings through real-time computer vision and a friendly voice. This repository is the informational website that explains the idea, shows how the device will work, and includes a simulated concept demo.
 
