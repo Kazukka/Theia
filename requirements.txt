@@ -1,1 +1,13 @@
+# Direct dependencies, pinned. pip resolves the rest.
+# The extra index provides the CUDA 13.4 build of PyTorch; the PyPI build for
+# Windows is CPU-only.
+--extra-index-url https://download.pytorch.org/whl/cu134
+
 opencv-python==5.1.0.95
+numpy==2.4.6
+
+# Stage A: object detection
+torch==2.15.0+cu134
+torchvision==0.29.2+cu134
+ultralytics==8.4.221
+lap==0.5.14          # needed by the ByteTrack tracker

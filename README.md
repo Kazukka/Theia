@@ -4,7 +4,8 @@ Theia is a third-year engineering mini project: an AI visual companion for blind
 and visually impaired people. It is planned to use a camera to understand the
 surroundings and describe them to the user out loud.
 
-This repository is built in phases. **Phase 1** covers camera integration only.
+This repository is built in stages. Phase 1 (camera) and Stage A (object
+detection) are done.
 
 ## Setup (Windows, Python 3.11)
 
@@ -39,10 +40,19 @@ or set `CAMERA_INDEX = 1` in `config.py`.
 main.py                  Live feed, overlays, key controls
 config.py                All settings in one place
 camera/camera_manager.py Reusable Camera class (no display code)
+vision/detector.py       YOLO detection + tracking
+vision/describe.py       Box -> position and nearness words
+world_state/state.py     Thread-safe current scene
+tests/                   Smoke tests (python -m tests.test_stage_a)
 docs/decision_log.md     Design decisions and reasons
 ```
 
 ## Status
 
 - [x] **Phase 1 – Camera integration** (live feed, FPS counter, snapshots)
-- [ ] Later phases: object detection, face recognition, speech input, scene description, text-to-speech
+- [x] **Stage A – Object detection** (YOLO26n with tracking, position and nearness)
+- [ ] Stage B – Voice output and safety alerts
+- [ ] Stage C – Speech recognition (push-to-talk)
+- [ ] Stage D – Conversation
+
+Theia never recognises or identifies people. It only says that someone is there.
