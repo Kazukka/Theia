@@ -1,9 +1,11 @@
 """
-main.py - Entry point for Theia.
+main.py - Entry point for Theia (desktop mode).
 
-Stage A: live webcam feed with object detection, tracking and rough depth.
-Each object is drawn with its label, track ID, position and nearness, and a
-top-down panel next to the image shows where things are around the user.
+Stage A: live webcam feed with object detection, tracking and rough depth,
+with a top-down panel next to the image.
+Stage B: Theia speaks. It greets the user, describes new objects once, warns
+about hazards (interrupting other speech), says when it can't see (camera
+lost, too dark, lens covered) and says goodbye on quit.
 
 Controls:
     S         - save the current frame to captured_images/
@@ -19,9 +21,15 @@ import cv2
 import numpy as np
 
 import config
+from alerts.announcer import Announcer
+from alerts.view_monitor import ViewMonitor
 from camera import Camera
 from display.topdown import GREEN, WHITE, draw_topdown, urgency_colour
+from persona import persona
 from vision.detector import Detector
+from vision.view_check import check_view
+from voice.engines import load_engine
+from voice.speaker import Speaker
 from world_state import Scene, WorldState
 
 # Key codes returned by cv2.waitKey()
@@ -30,7 +38,7 @@ KEY_ESC = 27
 
 def print_controls() -> None:
     """Tell the user how to use the program."""
-    print(f"=== {config.APP_NAME} - Stage A: object detection ===")
+    print(f"=== {config.APP_NAME} - Stage B: alerts and voice ===")
     print("Controls:")
     print("  S        : save a snapshot")
     print("  Q / ESC  : quit")
@@ -40,13 +48,10 @@ def print_controls() -> None:
 
 def save_snapshot(frame) -> None:
     """Save a frame as a timestamped JPG inside CAPTURE_DIR."""
-    # Create the folder if it doesn't exist yet (no error if it does).
     os.makedirs(config.CAPTURE_DIR, exist_ok=True)
-
     # A timestamp in the filename means snapshots never overwrite each other.
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     path = os.path.join(config.CAPTURE_DIR, f"theia_{timestamp}.jpg")
-
     if cv2.imwrite(path, frame):
         print(f"Saved: {path}")
     else:
@@ -63,6 +68,17 @@ def draw_overlays(frame, fps: float, device: str, depth_on: bool) -> None:
     cv2.putText(frame, f"Detection: {device.upper()}", (20, 80), font, 0.8, GREEN, 2)
     cv2.putText(frame, f"Depth: {'on' if depth_on else 'off'}", (20, 115), font, 0.8, GREEN, 2)
     cv2.putText(frame, f"FPS: {fps:.1f}", (20, 150), font, 0.8, GREEN, 2)
+
+
+def draw_caption(frame, text: str) -> None:
+    """Show what Theia last said along the bottom of the frame."""
+    if not text:
+        return
+    height = frame.shape[0]
+    strip = frame[height - 50:]
+    strip[:] = (strip * 0.3).astype(strip.dtype)
+    cv2.putText(frame, f"Theia: {text}", (20, height - 18),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, WHITE, 2)
 
 
 def draw_scene(frame, scene: Scene) -> None:
@@ -86,13 +102,53 @@ def draw_scene(frame, scene: Scene) -> None:
         cv2.putText(frame, text, (x, max(20, y1 - 8)), font, 0.6, colour, 2)
 
 
+def start_voice() -> Speaker:
+    """Load a voice, prepare the warnings, and start the speech threads."""
+    print("Loading the voice...")
+    engine = load_engine()
+    print(f"Voice: {engine.name}")
+    speaker = Speaker(engine)
+    started = time.perf_counter()
+    print("Preparing warnings (slow only the first time, then loaded from voice_cache/)...")
+    speaker.prepare(persona.fixed_phrases(config.USEFUL_CLASSES))
+    print(f"  {len(speaker.cache)} warnings ready in {time.perf_counter() - started:.1f} s")
+    speaker.start()
+    return speaker
+
+
+def reconnect_camera(speaker: Speaker) -> Camera | None:
+    """Try to reopen the camera for CAMERA_RETRY_S seconds, telling the user."""
+    speaker.alert(persona.CAMERA_LOST)
+    print("Camera lost. Trying to reconnect...")
+    end = time.monotonic() + config.CAMERA_RETRY_S
+    while time.monotonic() < end:
+        try:
+            camera = Camera()
+            ok, _ = camera.read()
+            if ok:
+                speaker.alert(persona.CAMERA_BACK)
+                print("Camera reconnected.")
+                return camera
+            camera.release()
+        except RuntimeError:
+            pass
+        time.sleep(1.0)
+    return None
+
+
 def main() -> None:
     print_controls()
 
+    speaker = start_voice()
+    speaker.say(persona.greeting(config.USER_NAME, datetime.now()))
+
     camera = None
     try:
-        # Opening the camera can raise RuntimeError (see camera_manager.py).
-        camera = Camera()
+        try:
+            camera = Camera()
+        except RuntimeError:
+            speaker.alert(persona.CAMERA_UNAVAILABLE)
+            raise
 
         print("Loading the detection model...")
         detector = Detector()
@@ -108,11 +164,12 @@ def main() -> None:
         closeness_map = None  # latest depth result, reused between depth runs
 
         world = WorldState()
+        announcer = Announcer()
+        view = ViewMonitor()
 
         # Create the window up front so we can detect when it is closed.
         cv2.namedWindow(config.WINDOW_NAME, cv2.WINDOW_NORMAL)
 
-        # For the FPS counter: remember when the previous frame arrived.
         prev_time = time.time()
         fps = 0.0
         frame_count = 0
@@ -120,40 +177,55 @@ def main() -> None:
         while True:
             success, frame = camera.read()
             if not success:
-                print("Could not read a frame from the camera. Exiting.")
-                break
+                camera.release()
+                camera = reconnect_camera(speaker)
+                if camera is None:
+                    speaker.alert(persona.CAMERA_GAVE_UP)
+                    print("Could not get the camera back. Exiting.")
+                    break
+                continue
 
-            # --- FPS calculation ---
-            # FPS = 1 / (time between two frames). We smooth it a little
-            # (90% old value + 10% new value) so the number doesn't flicker.
+            # --- FPS calculation (smoothed so the number doesn't flicker) ---
             now = time.time()
             elapsed = now - prev_time
             prev_time = now
             if elapsed > 0:
                 fps = 0.9 * fps + 0.1 * (1.0 / elapsed)
 
-            # --- Detection ---
-            # Only every Nth frame, to keep the window smooth. On the frames
-            # in between we draw the last known scene.
+            # --- Can we see at all? ---
+            message = view.update(check_view(frame))
+            if message:
+                speaker.alert(message)
+
+            # --- Detection and depth ---
             if depth is not None and frame_count % config.DEPTH_EVERY_N_FRAMES == 0:
                 closeness_map = depth.estimate(frame)
             if frame_count % config.DETECT_EVERY_N_FRAMES == 0:
                 height, width = frame.shape[:2]
                 world.update(detector.detect(frame), width, height, closeness_map)
             frame_count += 1
+            scene = world.snapshot()
 
+            # --- Speech: only describe the scene while the view is usable ---
+            if view.can_see:
+                for utterance in announcer.update(scene):
+                    if utterance.hazard:
+                        speaker.alert(utterance.text)
+                    else:
+                        speaker.say(utterance.text)
+
+            # --- Display ---
             # Keep a clean copy for saving, so snapshots don't contain overlays.
             clean_frame = frame.copy()
-            scene = world.snapshot()
             draw_scene(frame, scene)
             draw_overlays(frame, fps, detector.device, depth is not None)
+            draw_caption(frame, speaker.last_text)
             # Camera image on the left, top-down panel on the right.
-            view = np.hstack([frame, draw_topdown(scene, frame.shape[0])])
-            cv2.imshow(config.WINDOW_NAME, view)
+            view_image = np.hstack([frame, draw_topdown(scene, frame.shape[0])])
+            cv2.imshow(config.WINDOW_NAME, view_image)
 
             # --- Keyboard input ---
             # waitKey(1) waits 1 ms for a key and also lets the window refresh.
-            # "& 0xFF" keeps only the last 8 bits so key codes are consistent.
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), ord("Q"), KEY_ESC):
                 break
@@ -161,7 +233,6 @@ def main() -> None:
                 save_snapshot(clean_frame)
 
             # --- Window closed with the X button ---
-            # When the window is closed, its VISIBLE property drops below 1.
             if cv2.getWindowProperty(config.WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1:
                 break
 
@@ -174,6 +245,11 @@ def main() -> None:
         if camera is not None:
             camera.release()
         cv2.destroyAllWindows()
+        # Let any warning finish, then say goodbye and wait for it to be heard.
+        speaker.wait_until_idle(timeout=8)
+        speaker.say(persona.goodbye(config.USER_NAME, datetime.now()))
+        speaker.wait_until_idle(timeout=8)
+        speaker.close()
         print(f"{config.APP_NAME} closed.")
 
 

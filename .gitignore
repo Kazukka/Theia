@@ -39,3 +39,5 @@ __pycache__/
 captured_images/
 *.pt
 *.onnx
+device/models/
+device/voice_cache/

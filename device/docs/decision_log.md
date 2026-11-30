@@ -42,3 +42,18 @@
 | Depth scaled 0..1 per frame (2nd–98th percentile) | The model's output has no fixed scale, so each frame is scaled by itself. Downside: the nearest thing always looks near, so depth alone may only call something "close" if its box is at least 20% of the frame height. | Fixed scale (breaks when the scene changes) |
 | Moving-average smoothing per track ID | Stops boxes and the top-down dots jittering. The approach check still uses the raw boxes, so warnings are not delayed. | Kalman filter (better, harder to explain); no smoothing |
 | Top-down panel, stretched fan, "not to scale" label | Shows at a glance where things are around the user, like a car display. It is labelled as relative so nobody reads it as a map in metres. | Distances on the panel (against the no-exact-distance rule); no panel |
+
+## Stage B – Alerts and voice
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| Kokoro-82M (`kokoro-onnx`, int8 model, voice `bm_george`) on the CPU | The most natural-sounding small offline voice we tried. The int8 model is 88 MB and keeps the GPU free for YOLO and depth. | Kokoro on the GPU (faster, but competes for 4 GB VRAM); cloud voices (need the internet) |
+| One engine interface, Kokoro then Piper then pyttsx3 | Theia must never go silent because one model file is missing. Each engine only turns text into samples, so web mode can reuse them to send audio to a browser. | A single engine; playing audio inside each engine |
+| A fresh pyttsx3 engine for every sentence | On Windows a reused pyttsx3 engine hangs forever on the second `runAndWait()`. Found while timing the engines. | Calling Windows SAPI directly through comtypes |
+| Warnings have one fixed wording each and are generated in advance | A warning must start at once (cached: ~0.1 ms) and be instantly recognisable. Kokoro needs ~0.75 s for a new sentence, which is too slow for a hazard. 87 phrases take ~105 s once, then load in ~0.5 s. | Generating warnings live (0.75 s delay); varied warning wording |
+| Speech on two threads (generate, play) with "generations" | The camera loop never waits for audio. A warning bumps the generation number, so older queued or playing speech is stopped and dropped, with no locks around playback. | One thread (a warning would wait for the current sentence to be generated) |
+| Long text split into sentences | The first sentence plays while the next is generated, so time to first audio is one sentence, not the whole message. | Generating the whole message first |
+| Hazard = approaching, or close and ahead | These are the cases where the user may walk into something. Something close but to the side is described, not alarmed. | Every close object (too many alarms) |
+| Each tracked object announced once, after 0.6 s, with cooldowns | Avoids a stream of repeats and one-frame false detections. The same kind of object waits 20 s, any two announcements are 2.5 s apart, a hazard for the same object repeats after 6 s. | Announcing every frame; one global cooldown only |
+| Saying out loud when the camera fails, it's too dark or the lens is covered | Silence must never be mistaken for "nothing there". Problems must last 1.5 s before being announced, so a shadow doesn't trigger it. The camera is retried for 10 s before Theia gives up. | Printing to the console only (useless to a blind user) |
+| Wording rules tested automatically | The test generates every greeting, warning and hundreds of random descriptions and checks for numbers, distance units, safety promises and raw labels. | Reviewing the wording by eye |

@@ -109,3 +109,46 @@ APPROACH_GROWTH = 1.3
 
 # A tracked object that hasn't been seen for this long is forgotten.
 TRACK_FORGET_S = 3.0
+
+# ---------------- Persona ----------------
+# The name Theia greets you with.
+USER_NAME = "Ankit"
+
+# ---------------- Voice ----------------
+# Engines are tried in this order; the first one that loads is used.
+# "kokoro" = Kokoro-82M (best quality), "piper" = Piper (fast), "pyttsx3" =
+# the voice built into Windows (always available, most robotic).
+TTS_ENGINES = ["kokoro", "piper", "pyttsx3"]
+
+MODELS_DIR = os.path.join(APP_DIR, "models")
+KOKORO_MODEL = os.path.join(MODELS_DIR, "kokoro-v1.0.int8.onnx")
+KOKORO_VOICES = os.path.join(MODELS_DIR, "voices-v1.0.bin")
+KOKORO_VOICE = "bm_george"          # British English, male
+KOKORO_LANG = "en-gb"
+PIPER_VOICE = os.path.join(MODELS_DIR, "en_GB-alan-medium.onnx")
+SPEECH_SPEED = 1.0                  # 1.0 = normal; Kokoro and Piper only
+
+# Hazard phrases are generated once and stored here, so they play at once.
+VOICE_CACHE_DIR = os.path.join(APP_DIR, "voice_cache")
+
+# ---------------- Announcements ----------------
+# Minimum gap between two ordinary announcements (hazards ignore this).
+ANNOUNCE_GAP_S = 2.5
+# The same kind of object ("chair") isn't announced again within this time,
+# even if the tracker gives it a new ID.
+SAME_KIND_COOLDOWN_S = 20.0
+# The same tracked object doesn't trigger another hazard warning within this time.
+HAZARD_COOLDOWN_S = 6.0
+# Only announce an object once it has been tracked for this long, so a
+# one-frame false detection isn't spoken.
+CONFIRM_S = 0.6
+
+# ---------------- View check ----------------
+# Mean brightness (0-255) below this = too dark to see.
+DARK_LEVEL = 35
+# Brightness spread below this (but not dark) = lens covered or blocked.
+BLOCKED_SPREAD = 12
+# The view must be bad (or good again) for this long before Theia says so.
+VIEW_PROBLEM_S = 1.5
+# Seconds Theia keeps trying to reopen a camera that stopped working.
+CAMERA_RETRY_S = 10.0
