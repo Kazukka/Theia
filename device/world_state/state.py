@@ -22,8 +22,9 @@ from dataclasses import dataclass
 import numpy as np
 
 import config
-from vision import describe
+from vision import appearance, describe
 from vision.detector import Detection
+from vision.vocabulary import PEOPLE
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class SceneObject:
     position: str           # "to your left" / "ahead" / "to your right"
     nearness: str           # "close" / "a bit farther"
     approaching: bool
+    appearance: str | None = None  # people only, e.g. "in a red top"
 
 
 @dataclass(frozen=True)
@@ -59,11 +61,12 @@ class WorldState:
 
     def update(self, detections: list[Detection], frame_width: int,
                frame_height: int, closeness_map: np.ndarray | None = None,
-               now: float | None = None) -> None:
+               now: float | None = None, frame: np.ndarray | None = None) -> None:
         """Replace the current scene with a new set of detections.
 
         closeness_map is the latest output of DepthEstimator.estimate(),
-        or None when depth is turned off.
+        or None when depth is turned off. frame is the camera image, used to
+        describe what people are wearing (None skips that).
         """
         now = time.monotonic() if now is None else now
         with self._lock:
@@ -84,6 +87,8 @@ class WorldState:
                     position=describe.position(box, frame_width),
                     nearness=describe.nearness(box, frame_height, closeness),
                     approaching=approaching,
+                    appearance=(appearance.clothing(frame, d.box)
+                                if frame is not None and d.label in PEOPLE else None),
                 ))
             self._forget_old_tracks(now)
             self._scene = Scene(objects=tuple(objects), updated_at=now)

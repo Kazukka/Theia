@@ -21,3 +21,8 @@ onnxruntime==1.32.0
 piper-tts==1.8.0
 pyttsx3==2.99
 sounddevice==0.5.6
+
+# Stage B+: open-vocabulary detection (YOLOE). The text encoder package is
+# only used by setup_models.py to build the detector, not while Theia runs.
+clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
+ftfy==6.3.1

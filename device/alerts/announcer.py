@@ -6,11 +6,13 @@ and never uses a language model (hazard alerts must be fast and predictable),
 so the same code serves the desktop app and the web mode.
 
 Rules:
-  - Hazards first: something approaching, or something close and ahead.
+  - Hazards first: something that moves (a person, a car...) coming towards
+    the user, or an obstacle (a pole, stairs, a chair...) close and ahead.
     One hazard per update (the most urgent), each object at most once per
     HAZARD_COOLDOWN_S. Hazards interrupt other speech.
   - Each tracked object is announced once, after it has been seen for
-    CONFIRM_S (so a one-frame false detection stays quiet).
+    CONFIRM_S (so a one-frame false detection stays quiet). Background like
+    walls and windows is never announced, only warned about.
   - The same kind of object isn't announced again within SAME_KIND_COOLDOWN_S,
     and ordinary announcements are at least ANNOUNCE_GAP_S apart.
 """
@@ -21,6 +23,7 @@ from dataclasses import dataclass
 
 import config
 from persona import persona
+from vision.vocabulary import BACKGROUND, MOVERS, OBSTACLES
 from world_state import Scene, SceneObject
 
 
@@ -30,12 +33,17 @@ class Utterance:
     hazard: bool  # True = interrupt whatever is being said
 
 
+def is_coming(obj: SceneObject) -> bool:
+    return obj.approaching and obj.label in MOVERS
+
+
 def is_hazard(obj: SceneObject) -> bool:
-    return obj.approaching or (obj.nearness == "close" and obj.position == "ahead")
+    close_ahead = obj.nearness == "close" and obj.position == "ahead" and obj.label in OBSTACLES
+    return is_coming(obj) or close_ahead
 
 
 def hazard_text(obj: SceneObject) -> str:
-    if obj.approaching:
+    if is_coming(obj):
         return persona.hazard_approaching(obj.label, obj.position)
     return persona.hazard_close_ahead(obj.label)
 
@@ -68,7 +76,7 @@ class Announcer:
 
         new = self._pick_new(tracked, now)
         if new and now - self.last_normal >= config.ANNOUNCE_GAP_S:
-            items = [(o.label, o.position) for o in new]
+            items = [(o.label, o.position, o.appearance) for o in new]
             said.append(Utterance(persona.describe_new(items, self.rng), hazard=False))
             self.last_normal = now
             for obj in new:
@@ -81,13 +89,14 @@ class Announcer:
                  and now - self.last_hazard.get(o.track_id, float("-inf")) >= config.HAZARD_COOLDOWN_S]
         if not ready:
             return None
-        # Approaching beats merely close; then the nearest one.
-        return max(ready, key=lambda o: (o.approaching, o.closeness or 0.0))
+        # Something coming towards the user beats something merely close;
+        # then the nearest one.
+        return max(ready, key=lambda o: (is_coming(o), o.closeness or 0.0))
 
     def _pick_new(self, tracked: list[SceneObject], now: float) -> list[SceneObject]:
         new = []
         for obj in tracked:
-            if obj.track_id in self.announced:
+            if obj.track_id in self.announced or obj.label in BACKGROUND:
                 continue
             if now - self.first_seen[obj.track_id] < config.CONFIRM_S:
                 continue  # not confirmed yet

@@ -57,3 +57,17 @@
 | Each tracked object announced once, after 0.6 s, with cooldowns | Avoids a stream of repeats and one-frame false detections. The same kind of object waits 20 s, any two announcements are 2.5 s apart, a hazard for the same object repeats after 6 s. | Announcing every frame; one global cooldown only |
 | Saying out loud when the camera fails, it's too dark or the lens is covered | Silence must never be mistaken for "nothing there". Problems must last 1.5 s before being announced, so a shadow doesn't trigger it. The camera is retried for 10 s before Theia gives up. | Printing to the console only (useless to a blind user) |
 | Wording rules tested automatically | The test generates every greeting, warning and hundreds of random descriptions and checks for numbers, distance units, safety promises and raw labels. | Reviewing the wording by eye |
+
+## Stage B+ – Better detection, clothing, female voice
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| YOLOE-26s with our own list of ~160 things | COCO's 80 classes miss what matters to a blind user (doors, stairs, poles, kerbs, glass doors). YOLOE finds whatever names we give it, at ~25 ms per frame. | YOLOE prompt-free (4,585 tags, but it invented things like "squeeze" and "charm" on test photos); YOLO26s (no doors or stairs) |
+| Vocabulary built into a saved model by a setup script | Turning names into search terms needs a 254 MB text encoder and took 234 s the first time (mostly the download). Saving the result once means the app loads the detector in 0.1 s and runs offline. The detector warns if the list changes without a rebuild. | Building the vocabulary at every start (13 s even with the encoder downloaded) |
+| "Coming towards you" only for things that move by themselves; "close in front" only for obstacles | A chair can't approach; the user walks towards it, which the close-ahead warning covers. A cup close ahead is not a danger. This also keeps the pre-made warnings to 96. | Warning for every approaching or close object (many false alarms, ~640 phrases to generate) |
+| Walls, windows and similar are warned about but never described | "I can see a wall" every time the camera turns is noise. | Describing everything |
+| Clothing colour from pixel colours in the chest and leg areas | Fast (no extra model), offline, and easy to explain. If no colour covers 35% of the area, Theia says nothing rather than guess. Legs are only described when the whole body is in view. | A vision-language model (slower; comes with the online brain in Stage D) |
+| Describe people by clothing, never by gender, age or identity | Agreed with the user: guesses are often wrong and the project promises never to identify people. A test fails if a sentence contains man, woman, boy, girl, male or female. | Guessing gender when asked |
+| Female voices: Kokoro `af_heart` (English) and `hf_alpha` (Hindi); Piper `hfc_female` and `priyamvada`; Windows Zira | The user found the male voice unnatural. `af_heart` is Kokoro's best-rated voice. Every fallback is female too, so the voice doesn't suddenly change character. | `bf_emma` (British, slightly flatter) |
+| Voice and cache keyed by language | Stage D replies in the user's language. Warning audio files are named after the exact voice, so changing voice regenerates them instead of mixing voices. | One voice for every language |
+| One `setup_models.py` instead of separate download scripts | One command prepares everything a fresh laptop needs. | Several scripts to remember |

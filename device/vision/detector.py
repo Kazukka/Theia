@@ -1,23 +1,28 @@
 """
-detector.py - Finds and tracks objects in camera frames with YOLO.
+detector.py - Finds and tracks objects in camera frames with YOLOE.
+
+YOLOE looks for the things listed in vision/vocabulary.py; the list is built
+into the model by vision/prepare_vocabulary.py.
 
 Tracking (ByteTrack, built into Ultralytics) gives each object an ID that
 stays the same across frames. Later stages use that ID to announce each
 object once instead of on every frame.
 """
 
+import os
 from dataclasses import dataclass
 
 import torch
-from ultralytics import YOLO, settings
+from ultralytics import YOLOE, settings
 
 import config
+from vision.vocabulary import VOCABULARY
 
 
 @dataclass(frozen=True)
 class Detection:
     track_id: int | None                 # None until the tracker confirms it
-    label: str                           # COCO class name, e.g. "chair"
+    label: str                           # name from the vocabulary, e.g. "chair"
     confidence: float                    # 0..1
     box: tuple[int, int, int, int]       # x1, y1, x2, y2 in pixels
 
@@ -42,15 +47,15 @@ class Detector:
         settings.update({"sync": False})
 
         self.device = choose_device(config.DEVICE)
-        self.model = YOLO(model_path)
+        if not os.path.exists(model_path):
+            raise RuntimeError(f"{model_path} is missing. Run: python -m vision.prepare_vocabulary")
+        self.model = YOLOE(model_path)
 
-        # Map our class names to the model's class IDs so YOLO itself skips
-        # everything else (faster than filtering afterwards).
-        name_to_id = {name: i for i, name in self.model.names.items()}
-        missing = [c for c in config.USEFUL_CLASSES if c not in name_to_id]
-        if missing:
-            print(f"These classes aren't in the model and will be skipped: {missing}")
-        self.class_ids = [name_to_id[c] for c in config.USEFUL_CLASSES if c in name_to_id]
+        # The vocabulary is built into the model, so a changed vocabulary.py
+        # does nothing until the model is rebuilt. Say so instead of failing quietly.
+        if list(self.model.names.values()) != VOCABULARY:
+            print("vision/vocabulary.py has changed since the detector was built. "
+                  "Run: python -m vision.prepare_vocabulary")
 
     def detect(self, frame) -> list[Detection]:
         """Run detection + tracking on one BGR frame."""
@@ -59,7 +64,6 @@ class Detector:
             persist=True,               # keep track IDs between calls
             tracker="bytetrack.yaml",
             conf=config.CONFIDENCE_THRESHOLD,
-            classes=self.class_ids,
             device=self.device,
             verbose=False,
         )[0]

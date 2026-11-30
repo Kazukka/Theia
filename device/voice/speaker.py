@@ -58,7 +58,7 @@ class Speaker:
 
         self.generation = 0
         self.lock = threading.Lock()
-        self.texts: queue.Queue = queue.Queue()   # (generation, text, time asked)
+        self.texts: queue.Queue = queue.Queue()   # (generation, text, language, time asked)
         self.audio: queue.Queue = queue.Queue()   # (generation, samples, rate, text, time asked)
         self.synthesizing = False
         self.playing = False
@@ -69,15 +69,15 @@ class Speaker:
 
     # ---------------- Public ----------------
 
-    def prepare(self, phrases: list[str]) -> None:
+    def prepare(self, phrases: list[str], lang: str = "en") -> None:
         """Generate (or load from disk) audio for fixed phrases, e.g. warnings."""
         os.makedirs(self.cache_dir, exist_ok=True)
         for text in phrases:
-            path = os.path.join(self.cache_dir, self._cache_name(text))
+            path = os.path.join(self.cache_dir, self._cache_name(text, lang))
             if os.path.exists(path):
                 self.cache[text] = _read_wav(path)
             else:
-                samples, rate = self.engine.synthesize(text)
+                samples, rate = self.engine.synthesize(text, lang)
                 _write_wav(path, samples, rate)
                 self.cache[text] = (samples, rate)
 
@@ -85,11 +85,11 @@ class Speaker:
         threading.Thread(target=self._synth_loop, daemon=True, name="tts-synth").start()
         threading.Thread(target=self._play_loop, daemon=True, name="tts-play").start()
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, lang: str = "en") -> None:
         """Queue an ordinary sentence. It waits its turn."""
-        self.texts.put((self.generation, text, time.perf_counter()))
+        self.texts.put((self.generation, text, lang, time.perf_counter()))
 
-    def alert(self, text: str) -> None:
+    def alert(self, text: str, lang: str = "en") -> None:
         """Say a warning now: stop current speech and drop everything queued."""
         asked = time.perf_counter()
         with self.lock:
@@ -101,7 +101,7 @@ class Speaker:
                 samples, rate = self.cache[text]
                 self.audio.put((generation, samples, rate, text, asked))
             else:
-                self.texts.put((generation, text, asked))
+                self.texts.put((generation, text, lang, asked))
 
     def is_idle(self) -> bool:
         return (self.texts.empty() and self.audio.empty()
@@ -125,7 +125,7 @@ class Speaker:
     def _synth_loop(self) -> None:
         while not self.stopping.is_set():
             try:
-                generation, text, asked = self.texts.get(timeout=0.1)
+                generation, text, lang, asked = self.texts.get(timeout=0.1)
             except queue.Empty:
                 continue
             self.synthesizing = True
@@ -140,7 +140,7 @@ class Speaker:
                     if piece in self.cache:
                         samples, rate = self.cache[piece]
                     else:
-                        samples, rate = self.engine.synthesize(piece)
+                        samples, rate = self.engine.synthesize(piece, lang)
                     self.audio.put((generation, samples, rate, piece, asked))
                     asked = None  # latency is measured for the first sentence only
             except Exception as error:  # a voice error must not kill the thread
@@ -173,9 +173,9 @@ class Speaker:
             finally:
                 self.playing = False
 
-    def _cache_name(self, text: str) -> str:
+    def _cache_name(self, text: str, lang: str) -> str:
         # The file name depends on the voice too, so changing voice regenerates.
-        key = f"{self.engine.name}|{config.KOKORO_VOICE}|{config.SPEECH_SPEED}|{text}"
+        key = f"{self.engine.name}|{self.engine.voice_id(lang)}|{config.SPEECH_SPEED}|{text}"
         return hashlib.sha1(key.encode("utf-8")).hexdigest()[:16] + ".wav"
 
 

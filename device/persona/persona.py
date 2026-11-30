@@ -1,13 +1,15 @@
 """
 persona.py - How Theia talks.
 
-Theia is calm, warm, quick-witted and polite. All of its wording lives here,
-so the desktop app and the web mode sound exactly the same.
+Theia is an original companion: calm, warm, quick-witted and polite, more
+like a friend walking with you than a machine reading out a list. All of
+its wording lives here, so the desktop app and the web mode sound the same.
 
 Rules every sentence follows (tests/test_stage_b.py checks them):
   - natural sentences, never class labels, track IDs or confidence scores
   - no numbers and no units: Theia never states a distance
   - never promises safety ("safe", "all clear", "nothing ahead", ...)
+  - people are described by what they wear, never by gender, age or identity
   - wit only in greetings and goodbyes, never in warnings
 
 Warnings (hazards and camera problems) have exactly one fixed wording each.
@@ -18,29 +20,34 @@ once in advance (see fixed_phrases()).
 import random
 from datetime import datetime
 
-# How each detector label is said: (one of them, several of them).
-NOUNS = {
+from vision.vocabulary import MOVERS, OBSTACLES
+
+# Names that don't follow the normal "a X" / "Xs" pattern: (one, several).
+SPECIAL_NOUNS = {
     "person": ("someone", "people"),
-    "chair": ("a chair", "chairs"),
-    "couch": ("a sofa", "sofas"),
-    "bed": ("a bed", "beds"),
-    "dining table": ("a table", "tables"),
-    "bicycle": ("a bicycle", "bicycles"),
-    "motorcycle": ("a motorbike", "motorbikes"),
-    "car": ("a car", "cars"),
-    "bus": ("a bus", "buses"),
-    "truck": ("a truck", "trucks"),
-    "dog": ("a dog", "dogs"),
-    "cat": ("a cat", "cats"),
-    "bottle": ("a bottle", "bottles"),
-    "cup": ("a cup", "cups"),
-    "laptop": ("a laptop", "laptops"),
-    "backpack": ("a backpack", "backpacks"),
-    "handbag": ("a bag", "bags"),
-    "suitcase": ("a suitcase", "suitcases"),
-    "potted plant": ("a plant", "plants"),
-    "tv": ("a TV", "TVs"),
+    "child": ("a child", "children"),
+    "stairs": ("some stairs", "stairs"),
+    "keys": ("some keys", "keys"),
+    "glasses": ("a pair of glasses", "pairs of glasses"),
+    "sunglasses": ("a pair of sunglasses", "pairs of sunglasses"),
+    "headphones": ("a pair of headphones", "pairs of headphones"),
+    "earphones": ("a pair of earphones", "pairs of earphones"),
+    "food": ("some food", "some food"),
+    "fruit": ("some fruit", "some fruit"),
+    "bread": ("some bread", "some bread"),
+    "paper": ("some paper", "some paper"),
+    "medicine": ("some medicine", "some medicine"),
+    "computer mouse": ("a mouse", "mice"),
+    "television": ("a TV", "TVs"),
+    "cable on floor": ("a cable on the floor", "cables on the floor"),
+    "crosswalk": ("a zebra crossing", "zebra crossings"),
+    "trash can": ("a bin", "bins"),
+    "knife": ("a knife", "knives"),
+    "shelf": ("a shelf", "shelves"),
+    "glass": ("a glass", "glasses"),
 }
+# Names that take "are" even when there is only one of them.
+PLURAL_ONLY = {"stairs", "keys"}
 
 # describe.position() words -> how Theia says them.
 PLACES = {
@@ -52,11 +59,30 @@ PLACES = {
 COUNT_WORDS = {2: "two", 3: "three", 4: "four"}
 
 
+def _plural(word: str) -> str:
+    if word.endswith(("s", "x", "ch", "sh")):
+        return word + "es"
+    if word.endswith("y") and word[-2] not in "aeiou":
+        return word[:-1] + "ies"
+    return word + "s"
+
+
 def noun(label: str, count: int = 1) -> str:
-    one, many = NOUNS.get(label, ("something", "some things"))
+    """How to say `count` of a thing: "a chair", "an umbrella", "two people"."""
+    if label in SPECIAL_NOUNS:
+        one, many = SPECIAL_NOUNS[label]
+    else:
+        one = ("an " if label[0] in "aeiou" else "a ") + label
+        many = _plural(label)
     if count == 1:
         return one
+    if many.startswith("some "):
+        return many
     return f"{COUNT_WORDS.get(count, 'several')} {many}"
+
+
+def is_plural(label: str, count: int = 1) -> bool:
+    return count > 1 or label in PLURAL_ONLY
 
 
 def _join(parts: list[str]) -> str:
@@ -64,6 +90,10 @@ def _join(parts: list[str]) -> str:
     if len(parts) == 1:
         return parts[0]
     return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _capitalise(text: str) -> str:
+    return text[0].upper() + text[1:]
 
 
 # ---------------- Greetings and goodbyes ----------------
@@ -79,12 +109,15 @@ def _part_of_day(hour: int) -> str:
 
 
 GREETINGS = {
-    "morning": ["Good morning, {name}. I'm awake and looking.",
-                "Good morning, {name}. Let's see what today has in store."],
+    "morning": ["Good morning, {name}. I'm up and looking around with you.",
+                "Morning, {name}. Let's see what today has in store.",
+                "Good morning, {name}. Coffee first, or shall we go?"],
     "afternoon": ["Good afternoon, {name}. I'm here and looking.",
-                  "Good afternoon, {name}. Ready when you are."],
+                  "Hey {name}, good afternoon. Ready when you are.",
+                  "Good afternoon, {name}. Where are we off to?"],
     "evening": ["Good evening, {name}. I'm here and looking.",
-                "Good evening, {name}. Let's have a look around."],
+                "Evening, {name}. Let's have a look around.",
+                "Good evening, {name}. Nice to be back with you."],
     "night": ["Hello, {name}. It's late, but I'm wide awake.",
               "Burning the midnight oil, {name}? I'm with you."],
 }
@@ -92,8 +125,8 @@ GREETINGS = {
 GOODBYES = {
     "night": ["Good night, {name}. Sleep well.",
               "Good night, {name}. Don't stay up too late."],
-    "other": ["Goodbye, {name}. Take care.",
-              "See you later, {name}. Take care.",
+    "other": ["Bye, {name}. Take care.",
+              "See you later, {name}. Take care of yourself.",
               "Bye for now, {name}. I'll be here when you need me."],
 }
 
@@ -115,50 +148,68 @@ SCENE_TEMPLATES = [
     "I spot {things}.",
 ]
 ARRIVAL_TEMPLATES = [
-    "{Thing} has come into view {place}.",
+    "{Thing} {have} come into view {place}.",
     "{Thing} just appeared {place}.",
-    "Now there's {thing} {place}.",
+    "Now there {be} {thing} {place}.",
 ]
 
 
-def describe_new(items: list[tuple[str, str]], rng: random.Random = random) -> str:
+def describe_new(items: list[tuple], rng: random.Random = random) -> str:
     """One sentence for newly seen objects.
 
-    items: (label, position) pairs, e.g. [("chair", "to your left"), ("person", "ahead")].
+    items: (label, position) or (label, position, appearance) tuples, e.g.
+    [("chair", "to your left"), ("person", "ahead", "in a red top")].
     """
+    items = [tuple(i) + (None,) * (3 - len(i)) for i in items]
+
     # A single new object gets a short "arrival" sentence.
     if len(items) == 1:
-        label, position = items[0]
-        thing, place = noun(label), PLACES[position]
+        label, position, looks = items[0]
+        thing = noun(label) + (f" {looks}" if looks else "")
+        plural = is_plural(label)
         sentence = rng.choice(ARRIVAL_TEMPLATES)
-        return sentence.format(Thing=thing[0].upper() + thing[1:], thing=thing, place=place)
+        return sentence.format(Thing=_capitalise(thing), thing=thing, place=PLACES[position],
+                               have="have" if plural else "has", be="are" if plural else "is")
 
     # Several: group by place, then count each kind within the place.
-    groups = []
+    groups, first_plural = [], None
     for position, place in PLACES.items():
+        here = [i for i in items if i[1] == position]
+        if not here:
+            continue
         counts: dict[str, int] = {}
-        for label, pos in items:
-            if pos == position:
-                counts[label] = counts.get(label, 0) + 1
-        if counts:
-            groups.append(_join([noun(l, c) for l, c in counts.items()]) + " " + place)
+        looks: dict[str, str | None] = {}
+        for label, _, appearance in here:
+            counts[label] = counts.get(label, 0) + 1
+            looks[label] = appearance
+        parts = []
+        for label, count in counts.items():
+            part = noun(label, count)
+            if count == 1 and looks[label]:
+                part += f" {looks[label]}"
+            parts.append(part)
+            if first_plural is None:
+                first_plural = is_plural(label, count)
+        groups.append(_join(parts) + " " + place)
 
-    things = _join(groups)
-    first_is_plural = things.split()[0] in ("two", "three", "four", "several")
-    there = "There are" if first_is_plural else "There's"
-    return rng.choice(SCENE_TEMPLATES).format(there=there, things=things)
+    there = "There are" if first_plural else "There's"
+    return rng.choice(SCENE_TEMPLATES).format(there=there, things=_join(groups))
 
 
 # ---------------- Warnings (fixed wording, no wit) ----------------
 
 def hazard_approaching(label: str, position: str) -> str:
     thing = noun(label)
-    verb = "someone's" if thing == "someone" else f"{thing} is"
-    return f"Careful, {verb} coming towards you, {PLACES[position]}."
+    if thing == "someone":
+        subject = "someone's"
+    else:
+        subject = f"{thing} {'are' if is_plural(label) else 'is'}"
+    return f"Careful, {subject} coming towards you, {PLACES[position]}."
 
 
 def hazard_close_ahead(label: str) -> str:
-    return f"Careful, there's {noun(label)} close in front of you."
+    there = "there are" if is_plural(label) else "there's"
+    return f"Careful, {there} {noun(label)} close in front of you."
 
 
 CAMERA_UNAVAILABLE = "I can't open the camera, so I can't see anything. Please don't rely on me right now."
@@ -173,11 +224,12 @@ VIEW_MESSAGES = [CAMERA_UNAVAILABLE, CAMERA_LOST, CAMERA_BACK, CAMERA_GAVE_UP,
                  TOO_DARK, BLOCKED, VIEW_OK]
 
 
-def fixed_phrases(labels: list[str]) -> list[str]:
+def fixed_phrases() -> list[str]:
     """Every warning Theia can give, so the voice can prepare them in advance."""
     phrases = list(VIEW_MESSAGES)
-    for label in labels:
+    for label in sorted(OBSTACLES):
         phrases.append(hazard_close_ahead(label))
+    for label in sorted(MOVERS):
         for position in PLACES:
             phrases.append(hazard_approaching(label, position))
     return phrases

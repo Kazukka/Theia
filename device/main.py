@@ -77,8 +77,12 @@ def draw_caption(frame, text: str) -> None:
     height = frame.shape[0]
     strip = frame[height - 50:]
     strip[:] = (strip * 0.3).astype(strip.dtype)
-    cv2.putText(frame, f"Theia: {text}", (20, height - 18),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, WHITE, 2)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    caption = f"Theia: {text}"
+    # Shorten long sentences to fit the window, ending with "...".
+    while cv2.getTextSize(caption, font, 0.7, 2)[0][0] > frame.shape[1] - 40:
+        caption = caption[:-4] + "..."
+    cv2.putText(frame, caption, (20, height - 18), font, 0.7, WHITE, 2)
 
 
 def draw_scene(frame, scene: Scene) -> None:
@@ -110,7 +114,7 @@ def start_voice() -> Speaker:
     speaker = Speaker(engine)
     started = time.perf_counter()
     print("Preparing warnings (slow only the first time, then loaded from voice_cache/)...")
-    speaker.prepare(persona.fixed_phrases(config.USEFUL_CLASSES))
+    speaker.prepare(persona.fixed_phrases())
     print(f"  {len(speaker.cache)} warnings ready in {time.perf_counter() - started:.1f} s")
     speaker.start()
     return speaker
@@ -202,7 +206,7 @@ def main() -> None:
                 closeness_map = depth.estimate(frame)
             if frame_count % config.DETECT_EVERY_N_FRAMES == 0:
                 height, width = frame.shape[:2]
-                world.update(detector.detect(frame), width, height, closeness_map)
+                world.update(detector.detect(frame), width, height, closeness_map, frame=frame)
             frame_count += 1
             scene = world.snapshot()
 

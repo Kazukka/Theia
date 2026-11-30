@@ -44,11 +44,15 @@ TOPDOWN_WIDTH = 360
 CAPTURE_DIR = os.path.join(APP_DIR, "captured_images")
 
 # ---------------- Object detection ----------------
-# YOLO26 small: one size up from nano. Finds more and smaller objects and
-# still runs in real time on the RTX 2050. Downloaded once on the first run
-# (about 20 MB), then loaded from disk, so detection works offline.
-# Switch back to "yolo26n.pt" on a slow computer.
-MODEL_PATH = os.path.join(APP_DIR, "yolo26s.pt")
+# Downloaded models live here (not in git).
+MODELS_DIR = os.path.join(APP_DIR, "models")
+
+# YOLOE-26s: an open-vocabulary detector. It finds whatever is listed in
+# vision/vocabulary.py (about 160 things, including doors and stairs).
+# `python -m vision.prepare_vocabulary` builds MODEL_PATH from the base model
+# and the list once, so the app never needs the internet for detection.
+YOLOE_BASE = "yoloe-26s-seg.pt"
+MODEL_PATH = os.path.join(MODELS_DIR, "yoloe-26s-theia.pt")
 
 # "auto" uses the GPU if PyTorch can see one, otherwise the CPU.
 # Set to "cpu" to force CPU, or "cuda" to require the GPU.
@@ -59,18 +63,10 @@ DEVICE = "auto"
 CONFIDENCE_THRESHOLD = 0.45
 
 # Run YOLO on every Nth camera frame. 1 = every frame. On the RTX 2050 one
-# detection takes ~18 ms, so every frame is fine. Raise it (e.g. 3) on CPU if
+# detection takes ~25 ms, so every frame is fine. Raise it (e.g. 3) on CPU if
 # the video window stutters; boxes from the last detection are drawn in between.
 DETECT_EVERY_N_FRAMES = 1
 
-# Only these COCO classes are reported; everything else is dropped.
-# "door" is not a COCO class, so YOLO26 cannot detect doors.
-USEFUL_CLASSES = [
-    "person", "chair", "couch", "bed", "dining table",
-    "bicycle", "motorcycle", "car", "bus", "truck",
-    "dog", "cat", "bottle", "cup", "laptop",
-    "backpack", "handbag", "suitcase", "potted plant", "tv",
-]
 
 # ---------------- Depth ----------------
 # Depth Anything V2 Small gives relative depth (nearer / farther), not metres.
@@ -120,12 +116,16 @@ USER_NAME = "Ankit"
 # the voice built into Windows (always available, most robotic).
 TTS_ENGINES = ["kokoro", "piper", "pyttsx3"]
 
-MODELS_DIR = os.path.join(APP_DIR, "models")
 KOKORO_MODEL = os.path.join(MODELS_DIR, "kokoro-v1.0.int8.onnx")
 KOKORO_VOICES = os.path.join(MODELS_DIR, "voices-v1.0.bin")
-KOKORO_VOICE = "bm_george"          # British English, male
-KOKORO_LANG = "en-gb"
-PIPER_VOICE = os.path.join(MODELS_DIR, "en_GB-alan-medium.onnx")
+# Voice for each language Theia speaks: (Kokoro voice, Kokoro language code,
+# Piper voice file). All female. Stage D replies in the user's language.
+VOICES = {
+    "en": ("af_heart", "en-us", os.path.join(MODELS_DIR, "en_US-hfc_female-medium.onnx")),
+    "hi": ("hf_alpha", "hi", os.path.join(MODELS_DIR, "hi_IN-priyamvada-medium.onnx")),
+}
+# The Windows voice used when neither Kokoro nor Piper loads.
+WINDOWS_VOICE = "Zira"
 SPEECH_SPEED = 1.0                  # 1.0 = normal; Kokoro and Piper only
 
 # Hazard phrases are generated once and stored here, so they play at once.

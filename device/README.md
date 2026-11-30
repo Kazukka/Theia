@@ -19,11 +19,12 @@ py -3.11 -m venv venv
 venv\Scripts\activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-python -m voice.download_models
+python setup_models.py
 ```
 
-The last command downloads the voice models (about 185 MB) and generates the
-warning phrases (about two minutes with Kokoro). It only needs to run once.
+`setup_models.py` downloads the voice models and the detector (about 750 MB
+in all), builds the detector's vocabulary and generates the warning phrases.
+It takes several minutes and only needs to run once.
 
 ## Run
 
@@ -50,7 +51,10 @@ or set `CAMERA_INDEX = 1` in `config.py`.
 main.py                  Live feed, overlays, key controls
 config.py                All settings in one place
 camera/camera_manager.py Reusable Camera class (no display code)
-vision/detector.py       YOLO detection + tracking
+vision/detector.py       YOLOE detection + tracking
+vision/vocabulary.py     The ~160 things Theia looks for (doors, stairs, poles...)
+vision/prepare_vocabulary.py  Builds the detector from the vocabulary
+vision/appearance.py     Clothing colours of people
 vision/depth.py          Rough depth (Depth Anything V2 Small)
 vision/describe.py       Box -> position, nearness and closeness
 vision/view_check.py     Is the image too dark or the lens covered?
@@ -60,7 +64,7 @@ alerts/announcer.py      What to say about the scene, and when
 alerts/view_monitor.py   Says when Theia can't see, and when it can again
 voice/engines.py         Kokoro, Piper and Windows voice behind one interface
 voice/speaker.py         Speech threads, hazard interruption, warning cache
-voice/download_models.py One-off model download and warning generation
+setup_models.py          One-off downloads, detector build, warning generation
 world_state/state.py     Thread-safe current scene
 tests/                   Smoke tests (python -m tests.test_stage_a,
                          python -m tests.test_stage_a_plus,
@@ -75,6 +79,8 @@ docs/decision_log.md     Design decisions and reasons
       rough depth, smoothed boxes and a top-down view)
 - [x] **Stage B – Voice output and safety alerts** (Kokoro voice, hazard warnings that
       interrupt, one announcement per object, camera and darkness warnings)
+- [x] **Stage B+ – Better detection and voice** (YOLOE with ~160 everyday things,
+      clothing colours, natural female voice in English and Hindi)
 - [ ] Stage C – Speech recognition (push-to-talk)
 - [ ] Stage D – Conversation
 
