@@ -7,9 +7,14 @@ surroundings and describe them to the user out loud.
 This repository is built in stages. Phase 1 (camera) and Stage A (object
 detection) are done.
 
+This folder (`device/`) is the Python device app. The repository root holds the
+Theia website, which is synced with Lovable. Run every command below from inside
+`device/`.
+
 ## Setup (Windows, Python 3.11)
 
 ```cmd
+cd device
 py -3.11 -m venv venv
 venv\Scripts\activate
 python -m pip install --upgrade pip
@@ -19,6 +24,7 @@ python -m pip install -r requirements.txt
 ## Run
 
 ```cmd
+cd device
 venv\Scripts\activate
 python main.py
 ```

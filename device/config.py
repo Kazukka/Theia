@@ -7,6 +7,12 @@ to change a setting. Other modules import from this file, e.g.:
     print(config.CAMERA_INDEX)
 """
 
+import os
+
+# Folder that holds this file (device/). File paths below are built from it,
+# so the app finds its model and folders whatever directory it is started from.
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # ---------------- Application ----------------
 APP_NAME = "Theia"                          # Shown as an overlay on the video feed
 WINDOW_NAME = "Theia - Visual Companion"    # Title of the OpenCV display window
@@ -24,12 +30,12 @@ FRAME_HEIGHT = 720
 # ---------------- Storage ----------------
 # Folder where images saved with the 'S' key are stored.
 # It is created automatically the first time an image is saved.
-CAPTURE_DIR = "captured_images"
+CAPTURE_DIR = os.path.join(APP_DIR, "captured_images")
 
 # ---------------- Object detection ----------------
 # YOLO26 nano: the smallest current Ultralytics model. Downloaded once on the
 # first run (a few MB), then loaded from disk, so detection works offline.
-MODEL_PATH = "yolo26n.pt"
+MODEL_PATH = os.path.join(APP_DIR, "yolo26n.pt")
 
 # "auto" uses the GPU if PyTorch can see one, otherwise the CPU.
 # Set to "cpu" to force CPU, or "cuda" to require the GPU.

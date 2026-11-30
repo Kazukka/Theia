@@ -23,3 +23,10 @@
 | PyTorch CUDA build from the PyTorch index | The default PyPI `torch` wheel for Windows is CPU-only. The CUDA build lets YOLO use the RTX 2050. If CUDA is unavailable, the code falls back to the CPU and says why. | CPU-only PyTorch (slower); ONNX Runtime / TensorRT export (faster but more setup) |
 | Ultralytics usage analytics turned off (`sync: False`) | Theia should not send data to the internet unless the user chooses an online feature. | Leaving the default on |
 | No face recognition | Privacy: Theia must never identify people. It only says that a person is there. | Face recognition (dropped from the plan) |
+
+## Repository layout
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| Python app in `device/`, Lovable website at the repo root | Lovable syncs the repo root, so the website has to stay there. Keeping the device app in its own folder lets both live in one repo without touching each other's files. | Separate repos (two places to look); website in a subfolder (breaks the Lovable sync) |
+| File paths in `config.py` built from the folder of `config.py` | The model and snapshot folder are found the same way whether the app is started from `device/` or from the repo root. | Paths relative to the current directory (a run from the root would download a second copy of the model there) |
