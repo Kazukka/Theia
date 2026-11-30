@@ -139,6 +139,9 @@ ANNOUNCE_GAP_S = 2.5
 SAME_KIND_COOLDOWN_S = 20.0
 # The same tracked object doesn't trigger another hazard warning within this time.
 HAZARD_COOLDOWN_S = 6.0
+# "Close in front of you" for the same kind of thing (e.g. a person standing
+# still) repeats at most this often, even if the tracker loses and re-finds it.
+CLOSE_REPEAT_S = 30.0
 # Only announce an object once it has been tracked for this long, so a
 # one-frame false detection isn't spoken.
 CONFIRM_S = 0.6

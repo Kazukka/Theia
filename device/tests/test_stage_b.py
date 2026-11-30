@@ -130,6 +130,15 @@ def test_announcer_hazards() -> None:
     said = a.update(scene(near, coming), now=config.HAZARD_COOLDOWN_S + 0.1)
     assert said and said[0].hazard                                   # cooldown over
 
+    # Someone standing still in front, re-tracked with new IDs, is not warned
+    # about again until CLOSE_REPEAT_S has passed.
+    d = Announcer(random.Random(0))
+    assert d.update(scene(obj(20, "person", "ahead", "close")), now=0.0)[0].hazard
+    for i, t in enumerate((7.0, 14.0, 21.0)):
+        said = d.update(scene(obj(21 + i, "person", "ahead", "close")), now=t)
+        assert not any(u.hazard for u in said), (t, said)
+    assert d.update(scene(obj(30, "person", "ahead", "close")), now=config.CLOSE_REPEAT_S + 1)[0].hazard
+
     # A cup close ahead isn't a hazard; a chair "approaching" means the user
     # is walking towards it, so it is only warned about once close.
     b = Announcer(random.Random(0))

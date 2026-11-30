@@ -9,7 +9,10 @@ Rules:
   - Hazards first: something that moves (a person, a car...) coming towards
     the user, or an obstacle (a pole, stairs, a chair...) close and ahead.
     One hazard per update (the most urgent), each object at most once per
-    HAZARD_COOLDOWN_S. Hazards interrupt other speech.
+    HAZARD_COOLDOWN_S. "Close in front" warnings for the same kind of thing
+    repeat at most every CLOSE_REPEAT_S, even if the tracker gives it a new
+    ID (otherwise someone standing still in front of the camera would be
+    warned about again and again). Hazards interrupt other speech.
   - Each tracked object is announced once, after it has been seen for
     CONFIRM_S (so a one-frame false detection stays quiet). Background like
     walls and windows is never announced, only warned about.
@@ -56,6 +59,7 @@ class Announcer:
         self.announced: set[int] = set()          # track_ids already spoken about
         self.last_hazard: dict[int, float] = {}   # track_id -> last warning time
         self.last_kind: dict[str, float] = {}     # label -> last time announced
+        self.last_close: dict[str, float] = {}    # label -> last "close in front" warning
         self.last_normal = float("-inf")
 
     def update(self, scene: Scene, now: float | None = None) -> list[Utterance]:
@@ -71,6 +75,8 @@ class Announcer:
         if hazard is not None:
             said.append(Utterance(hazard_text(hazard), hazard=True))
             self.last_hazard[hazard.track_id] = now
+            if not is_coming(hazard):
+                self.last_close[hazard.label] = now
             self.announced.add(hazard.track_id)  # warned about it, so no "new object" line too
             self.last_kind[hazard.label] = now
 
@@ -85,8 +91,10 @@ class Announcer:
         return said
 
     def _pick_hazard(self, tracked: list[SceneObject], now: float) -> SceneObject | None:
+        never = float("-inf")
         ready = [o for o in tracked if is_hazard(o)
-                 and now - self.last_hazard.get(o.track_id, float("-inf")) >= config.HAZARD_COOLDOWN_S]
+                 and now - self.last_hazard.get(o.track_id, never) >= config.HAZARD_COOLDOWN_S
+                 and (is_coming(o) or now - self.last_close.get(o.label, never) >= config.CLOSE_REPEAT_S)]
         if not ready:
             return None
         # Something coming towards the user beats something merely close;
