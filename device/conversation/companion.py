@@ -1,8 +1,10 @@
 """
 companion.py - From "the user said something" to Theia's spoken reply.
 
-Uses the online brain (Claude) when it can, and the offline keyword answers
-when it can't (no API key, no internet). The answer is worked out on a
+Uses the brain chosen in config.BRAIN when it can: "local" (Gemma 3 on this
+laptop, free) or "claude" (online, paid). When that brain isn't available
+(Ollama not running, no API key, no internet) it falls back to the offline
+keyword answers. The answer is worked out on a
 background thread, so the camera and the hazard warnings never wait for it.
 
 If the user starts talking again while Theia is still answering, the rest of
@@ -21,6 +23,19 @@ from persona import persona
 from world_state import Scene
 
 
+def load_brain():
+    """The brain named in config.BRAIN. Raises if it can't be used right now."""
+    if config.BRAIN == "local":
+        from conversation.brain_local import LocalBrain
+        return LocalBrain()
+    if config.BRAIN == "claude":
+        from conversation.brain import Brain
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise RuntimeError("ANTHROPIC_API_KEY is not set")
+        return Brain()
+    raise RuntimeError("BRAIN is set to 'off' in config.py")
+
+
 def speaking_language(lang: str) -> str:
     """Theia can only speak the languages it has voices for; English otherwise."""
     return lang if lang in config.VOICES else "en"
@@ -34,10 +49,7 @@ class Companion:
         self.brain = None
         self.offline_reason = None
         try:
-            from conversation.brain import Brain
-            if not os.environ.get("ANTHROPIC_API_KEY"):
-                raise RuntimeError("ANTHROPIC_API_KEY is not set")
-            self.brain = Brain()
+            self.brain = load_brain()
         except Exception as error:
             self.offline_reason = str(error)
 

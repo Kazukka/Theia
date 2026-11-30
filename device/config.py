@@ -163,9 +163,21 @@ WHISPER_CPU_MODEL = "base"
 MIN_SPEECH_S = 0.3
 MAX_SPEECH_S = 20.0
 
-# ---------------- Conversation (online brain) ----------------
-# Claude answers questions using the camera image. Needs ANTHROPIC_API_KEY
-# in the environment and the internet; without them Theia answers offline.
+# ---------------- Conversation (the brain) ----------------
+# Which brain answers questions:
+#   "local"  - Gemma 3 on this laptop through Ollama. Free, private, offline.
+#   "claude" - Claude online. Smarter, but paid: needs ANTHROPIC_API_KEY.
+#   "off"    - only the offline keyword answers (what's around, who's here, time).
+# Whatever is chosen, Theia falls back to the offline answers if it fails.
+BRAIN = "local"
+
+# Local brain (Ollama). Gemma 3 4B can see the photo and speaks Hindi.
+OLLAMA_HOST = "http://127.0.0.1:11434"
+LOCAL_MODEL = "gemma3:4b"
+LOCAL_SEND_IMAGE = True       # False = answer from the detector's list only (faster)
+LOCAL_KEEP_ALIVE = "30m"      # keep the model loaded between questions
+
+# Claude brain.
 BRAIN_MODEL = "claude-opus-5-5"
 # The photo is shrunk to this width before sending: enough detail to read a
 # sign or see clothes, fewer tokens and a faster upload.

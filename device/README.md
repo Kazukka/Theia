@@ -26,19 +26,21 @@ python setup_models.py
 in all), builds the detector's vocabulary and generates the warning phrases.
 It takes several minutes and only needs to run once.
 
-### Online brain (optional)
+### The brain (free, runs on this laptop)
 
-For full conversations Theia uses Claude, which needs an API key from
-https://console.anthropic.com. Set it once for your Windows user (it is never
-stored in this project), then open a new terminal:
+For conversation Theia uses Gemma 3 (4B), a free AI model that runs on the
+laptop through Ollama. It sees the camera photo, speaks English and Hindi,
+and nothing leaves the computer.
 
-```cmd
-setx ANTHROPIC_API_KEY "your-key-here"
-```
+1. Install Ollama from https://ollama.com (it starts by itself in the background).
+2. Run `python setup_models.py` again; it downloads the model (about 3.3 GB).
 
-Without a key or internet, Theia still warns about hazards, describes what it
-sees, and answers "what's around me?", "who's here?" and "what time is it?"
-offline.
+Without Ollama, Theia still warns about hazards, describes what it sees, and
+answers "what's around me?", "who's here?" and "what time is it?".
+
+Optional: `BRAIN = "claude"` in `config.py` uses Claude instead (smarter, but
+paid; needs an API key from https://console.anthropic.com set with
+`setx ANTHROPIC_API_KEY "your-key-here"`, never stored in this project).
 
 ## Run
 
@@ -84,7 +86,8 @@ listening/transcriber.py Speech to text with faster-whisper (English, Hindi, ...
 listening/push_to_talk.py Hold-Space detection (only while Theia's window is in front)
 listening/listener.py    Key -> recording -> text, on a background thread
 conversation/local.py    Offline answers: what's around, who's here, the time
-conversation/brain.py    Online brain: Claude sees the photo and answers as Theia
+conversation/brain.py    Theia's persona prompt, shared helpers, and the Claude brain
+conversation/brain_local.py Free brain: Gemma 3 on the laptop through Ollama
 conversation/companion.py Chooses online or offline, answers on a background thread
 setup_models.py          One-off downloads, detector build, warning generation
 world_state/state.py     Thread-safe current scene
@@ -107,8 +110,9 @@ docs/decision_log.md     Design decisions and reasons
       clothing colours, natural female voice in English and Hindi)
 - [x] **Stage C – Speech recognition** (hold Space to talk, Whisper in English and Hindi,
       offline answers for what's around, who's here and the time)
-- [x] **Stage D – Conversation** (friend-like answers from Claude using the camera photo,
-      English and Hindi, offline answers as a fallback)
+- [x] **Stage D – Conversation** (friend-like answers using the camera photo, from a
+      free local model by default or Claude optionally; English and Hindi; offline
+      answers as a fallback)
 - [ ] Web mode – the `/live` page on the website, phone camera and microphone
 - [ ] Stage E – Voice navigation
 

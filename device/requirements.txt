@@ -37,3 +37,6 @@ nvidia-cudnn-cu12==9.28.1.4
 
 # Stage D: the online brain (Claude)
 anthropic==2.14.0
+
+# Stage D: the free local brain (talks to Ollama, installed separately)
+ollama==0.6.3

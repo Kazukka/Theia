@@ -5,6 +5,7 @@ setup_models.py - Everything Theia needs downloaded or prepared, in one go.
   2. The detector: YOLOE with Theia's vocabulary built in
      (see vision/prepare_vocabulary.py).
   3. The warning phrases, generated once so they play instantly.
+  4. The local brain (Gemma 3 through Ollama), if Ollama is installed.
 
 Run from the device folder (again after changing the voice or vocabulary):
     venv\\Scripts\\python.exe setup_models.py
@@ -81,6 +82,23 @@ def main() -> None:
     started = time.perf_counter()
     Speaker(engine).prepare(phrases)
     print(f"Warnings ready in {time.perf_counter() - started:.0f} s.")
+
+    print("== 4. Local brain")
+    if config.BRAIN != "local":
+        print(f"Skipped: BRAIN is '{config.BRAIN}' in config.py")
+    else:
+        try:
+            import ollama
+            client = ollama.Client(host=config.OLLAMA_HOST)
+            print(f"Downloading {config.LOCAL_MODEL} through Ollama (about 3.3 GB the first time)...")
+            last = None
+            for progress in client.pull(config.LOCAL_MODEL, stream=True):
+                if progress.status != last:  # print each step once, not every byte
+                    print(f"  {progress.status}")
+                    last = progress.status
+        except Exception as error:
+            print(f"Ollama isn't available ({error}).")
+            print("Install it from https://ollama.com, then run this script again.")
     print("Setup complete.")
 
 

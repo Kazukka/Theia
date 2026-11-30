@@ -104,3 +104,11 @@
 | A new question cancels the old answer | When the user starts talking, the remaining sentences of the previous answer are dropped. | Finishing the old answer first |
 | The API key lives in an environment variable | It is never written into the code or committed to git. | A key in config.py |
 | Photos and speech sent only when the user asks something, never saved | Privacy: nothing leaves the laptop unless the user presses the talk key. | Sending frames continuously |
+
+### Stage D update – a free brain by default
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| Default brain: Gemma 3 4B on the laptop through Ollama | The user wants Theia free. A local model costs nothing, has no limits, keeps photos on the laptop and works offline. Gemma 3 can look at images and is multilingual (including Hindi), so it can use the same photo and persona as the Claude brain. The website demo also runs through the laptop's server, so visitors use it for free too. | Claude (about one US cent per question); Google Gemini's free tier (rate limits, and on the free tier Google may use the photos sent to improve its products); offline keyword answers only |
+| The brain is one setting (`BRAIN = "local"`, `"claude"` or `"off"`) | Switching needs no code changes. Both brains share the persona prompt and stream answers sentence by sentence through the same interface. | Separate code paths for each brain |
+| Ollama installed by the user, model downloaded by `setup_models.py` | Ollama is a normal Windows program; the model download is part of the one setup command. | Bundling the model in the repository (3.3 GB, far too big for git) |

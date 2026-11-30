@@ -135,11 +135,12 @@ class RecordingSpeaker:
 
 
 def test_companion_offline() -> None:
-    key = os.environ.pop("ANTHROPIC_API_KEY", None)
+    brain_setting = config.BRAIN
+    config.BRAIN = "off"
     try:
         speaker = RecordingSpeaker()
         companion = Companion(speaker)
-        assert not companion.online and "ANTHROPIC_API_KEY" in companion.offline_reason
+        assert not companion.online and "off" in companion.offline_reason
         companion.respond("What's around me?", "en", FRAME, ROOM)
         companion.respond("", "en", FRAME, ROOM)
         for _ in range(100):
@@ -150,8 +151,52 @@ def test_companion_offline() -> None:
         assert persona.DIDNT_CATCH in texts
         assert any(t.startswith("Right now I can see a chair") for t in texts), texts
     finally:
+        config.BRAIN = brain_setting
+
+
+def test_claude_needs_key() -> None:
+    key = os.environ.pop("ANTHROPIC_API_KEY", None)
+    brain_setting = config.BRAIN
+    config.BRAIN = "claude"
+    try:
+        companion = Companion(RecordingSpeaker())
+        assert not companion.online and "ANTHROPIC_API_KEY" in companion.offline_reason
+    finally:
+        config.BRAIN = brain_setting
         if key is not None:
             os.environ["ANTHROPIC_API_KEY"] = key
+
+
+def test_local_brain() -> None:
+    """A real question to Gemma 3 through Ollama (free), if it's installed."""
+    from conversation.brain_local import LocalBrain
+    try:
+        b = LocalBrain()
+    except RuntimeError as error:
+        print(f"  skipped: {error}")
+        return
+    from ultralytics.utils import ASSETS
+    frame = cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (1280, 720))
+    room = scene(obj(1, "bus", "ahead"), obj(2, "person", "to your left", nearness="close",
+                                               appearance="in a beige top"))
+    started = time.perf_counter()
+    b.warm_up()
+    print(f"  model loaded in {time.perf_counter() - started:.1f} s")
+    for question, lang in (("What's in front of me? And what is the person on my left wearing?", "en"),
+                           ("मेरे सामने क्या है?", "hi")):
+        said, first = [], []
+        started = time.perf_counter()
+
+        def on_sentence(sentence):
+            if not first:
+                first.append(time.perf_counter() - started)
+            said.append(sentence)
+
+        answer = b.ask(question, lang, frame, room, on_sentence)
+        print(f"  [{lang}] first sentence after {first[0]:.1f} s, whole answer "
+              f"{time.perf_counter() - started:.1f} s")
+        print(f"  Theia: {answer}")
+        assert said, answer
 
 
 def test_real_claude() -> None:
@@ -182,7 +227,8 @@ def test_real_claude() -> None:
 
 if __name__ == "__main__":
     for test in (test_helpers, test_request_and_sentences, test_hindi_sentences,
-                 test_cancel_and_refusal, test_companion_offline, test_real_claude):
+                 test_cancel_and_refusal, test_companion_offline, test_claude_needs_key,
+                 test_local_brain, test_real_claude):
         test()
         print(f"PASS {test.__name__}")
     print("Stage D smoke test passed.")

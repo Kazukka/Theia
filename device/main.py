@@ -172,7 +172,14 @@ def main() -> None:
     print(f"Listening with Whisper {transcriber.model_name} on {transcriber.device}")
     companion = Companion(speaker)
     if companion.online:
-        print(f"Conversation: online ({config.BRAIN_MODEL})")
+        model = config.LOCAL_MODEL if config.BRAIN == "local" else config.BRAIN_MODEL
+        print(f"Conversation: {config.BRAIN} brain ({model})")
+        if config.BRAIN == "local":
+            print("Loading the local brain into memory...")
+            try:
+                companion.brain.warm_up()
+            except Exception as error:  # the first question will just be slower
+                print(f"Could not preload the local brain: {error}")
     else:
         print(f"Conversation: offline answers only ({companion.offline_reason})")
     listener = Listener(transcriber, speaker, on_start=companion.cancel)
