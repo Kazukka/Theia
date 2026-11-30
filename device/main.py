@@ -1,8 +1,9 @@
 """
 main.py - Entry point for Theia.
 
-Stage A: live webcam feed with object detection and tracking. Each object is
-drawn with its label, track ID, position and nearness.
+Stage A: live webcam feed with object detection, tracking and rough depth.
+Each object is drawn with its label, track ID, position and nearness, and a
+top-down panel next to the image shows where things are around the user.
 
 Controls:
     S         - save the current frame to captured_images/
@@ -15,20 +16,16 @@ import time
 from datetime import datetime
 
 import cv2
+import numpy as np
 
 import config
 from camera import Camera
+from display.topdown import GREEN, WHITE, draw_topdown, urgency_colour
 from vision.detector import Detector
 from world_state import Scene, WorldState
 
 # Key codes returned by cv2.waitKey()
 KEY_ESC = 27
-
-# OpenCV uses BGR colour order, not RGB.
-GREEN = (0, 255, 0)
-WHITE = (255, 255, 255)
-ORANGE = (0, 165, 255)
-RED = (0, 0, 255)
 
 
 def print_controls() -> None:
@@ -56,12 +53,16 @@ def save_snapshot(frame) -> None:
         print(f"Failed to save image to {path}")
 
 
-def draw_overlays(frame, fps: float, device: str) -> None:
-    """Draw the app name, device and FPS onto the frame (in place)."""
+def draw_overlays(frame, fps: float, device: str, depth_on: bool) -> None:
+    """Draw the app name, device, depth status and FPS onto the frame (in place)."""
     font = cv2.FONT_HERSHEY_SIMPLEX
+    # Darken the corner behind the text so it stays readable over boxes.
+    corner = frame[:165, :280]
+    corner[:] = (corner * 0.4).astype(corner.dtype)
     cv2.putText(frame, config.APP_NAME, (20, 40), font, 1.2, WHITE, 2)
     cv2.putText(frame, f"Detection: {device.upper()}", (20, 80), font, 0.8, GREEN, 2)
-    cv2.putText(frame, f"FPS: {fps:.1f}", (20, 115), font, 0.8, GREEN, 2)
+    cv2.putText(frame, f"Depth: {'on' if depth_on else 'off'}", (20, 115), font, 0.8, GREEN, 2)
+    cv2.putText(frame, f"FPS: {fps:.1f}", (20, 150), font, 0.8, GREEN, 2)
 
 
 def draw_scene(frame, scene: Scene) -> None:
@@ -71,13 +72,7 @@ def draw_scene(frame, scene: Scene) -> None:
     """
     font = cv2.FONT_HERSHEY_SIMPLEX
     for obj in scene.objects:
-        if obj.approaching:
-            colour = RED
-        elif obj.nearness == "close":
-            colour = ORANGE
-        else:
-            colour = GREEN
-
+        colour = urgency_colour(obj)
         x1, y1, x2, y2 = obj.box
         cv2.rectangle(frame, (x1, y1), (x2, y2), colour, 2)
 
@@ -85,8 +80,10 @@ def draw_scene(frame, scene: Scene) -> None:
         text = f"{tag} | {obj.position} | {obj.nearness}"
         if obj.approaching:
             text += " | approaching"
-        # Keep the label inside the frame when the box touches the top edge.
-        cv2.putText(frame, text, (x1, max(20, y1 - 8)), font, 0.6, colour, 2)
+        # Keep the label inside the frame when the box touches an edge.
+        (text_width, _), _ = cv2.getTextSize(text, font, 0.6, 2)
+        x = max(0, min(x1, frame.shape[1] - text_width - 5))
+        cv2.putText(frame, text, (x, max(20, y1 - 8)), font, 0.6, colour, 2)
 
 
 def main() -> None:
@@ -100,6 +97,16 @@ def main() -> None:
         print("Loading the detection model...")
         detector = Detector()
         print(f"Detection running on: {detector.device}")
+
+        depth = None
+        if config.DEPTH_ENABLED:
+            print("Loading the depth model...")
+            # Imported here so the app still starts without depth installed
+            # when DEPTH_ENABLED is False.
+            from vision.depth import DepthEstimator
+            depth = DepthEstimator(detector.device)
+        closeness_map = None  # latest depth result, reused between depth runs
+
         world = WorldState()
 
         # Create the window up front so we can detect when it is closed.
@@ -128,16 +135,21 @@ def main() -> None:
             # --- Detection ---
             # Only every Nth frame, to keep the window smooth. On the frames
             # in between we draw the last known scene.
+            if depth is not None and frame_count % config.DEPTH_EVERY_N_FRAMES == 0:
+                closeness_map = depth.estimate(frame)
             if frame_count % config.DETECT_EVERY_N_FRAMES == 0:
                 height, width = frame.shape[:2]
-                world.update(detector.detect(frame), width, height)
+                world.update(detector.detect(frame), width, height, closeness_map)
             frame_count += 1
 
             # Keep a clean copy for saving, so snapshots don't contain overlays.
             clean_frame = frame.copy()
-            draw_scene(frame, world.snapshot())
-            draw_overlays(frame, fps, detector.device)
-            cv2.imshow(config.WINDOW_NAME, frame)
+            scene = world.snapshot()
+            draw_scene(frame, scene)
+            draw_overlays(frame, fps, detector.device, depth is not None)
+            # Camera image on the left, top-down panel on the right.
+            view = np.hstack([frame, draw_topdown(scene, frame.shape[0])])
+            cv2.imshow(config.WINDOW_NAME, view)
 
             # --- Keyboard input ---
             # waitKey(1) waits 1 ms for a key and also lets the window refresh.

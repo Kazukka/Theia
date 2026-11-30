@@ -31,15 +31,24 @@ FRAME_HEIGHT = 720
 # Set to False for a camera that is not mirrored.
 FLIP_HORIZONTAL = True
 
+# Horizontal view angle of the camera, used only to draw the top-down panel.
+# Most laptop webcams are about 70 degrees.
+CAMERA_FOV_DEG = 70
+
+# Width in pixels of the top-down panel shown next to the camera image.
+TOPDOWN_WIDTH = 360
+
 # ---------------- Storage ----------------
 # Folder where images saved with the 'S' key are stored.
 # It is created automatically the first time an image is saved.
 CAPTURE_DIR = os.path.join(APP_DIR, "captured_images")
 
 # ---------------- Object detection ----------------
-# YOLO26 nano: the smallest current Ultralytics model. Downloaded once on the
-# first run (a few MB), then loaded from disk, so detection works offline.
-MODEL_PATH = os.path.join(APP_DIR, "yolo26n.pt")
+# YOLO26 small: one size up from nano. Finds more and smaller objects and
+# still runs in real time on the RTX 2050. Downloaded once on the first run
+# (about 20 MB), then loaded from disk, so detection works offline.
+# Switch back to "yolo26n.pt" on a slow computer.
+MODEL_PATH = os.path.join(APP_DIR, "yolo26s.pt")
 
 # "auto" uses the GPU if PyTorch can see one, otherwise the CPU.
 # Set to "cpu" to force CPU, or "cuda" to require the GPU.
@@ -55,7 +64,7 @@ CONFIDENCE_THRESHOLD = 0.45
 DETECT_EVERY_N_FRAMES = 1
 
 # Only these COCO classes are reported; everything else is dropped.
-# "door" is not a COCO class, so YOLO26n cannot detect doors.
+# "door" is not a COCO class, so YOLO26 cannot detect doors.
 USEFUL_CLASSES = [
     "person", "chair", "couch", "bed", "dining table",
     "bicycle", "motorcycle", "car", "bus", "truck",
@@ -63,11 +72,35 @@ USEFUL_CLASSES = [
     "backpack", "handbag", "suitcase", "potted plant", "tv",
 ]
 
+# ---------------- Depth ----------------
+# Depth Anything V2 Small gives relative depth (nearer / farther), not metres.
+# Downloaded once from Hugging Face (about 100 MB), then used offline.
+DEPTH_ENABLED = True
+DEPTH_MODEL = "depth-anything/Depth-Anything-V2-Small-hf"
+
+# Height the frame is shrunk to before the depth model (multiple of 14).
+# 252 takes ~20 ms on the RTX 2050; 364 is sharper but ~27 ms.
+DEPTH_INPUT_HEIGHT = 252
+
+# Depth changes slowly, so it doesn't need every frame.
+DEPTH_EVERY_N_FRAMES = 2
+
 # ---------------- Scene description ----------------
 # A box taller than this fraction of the frame height counts as "close".
 # We never claim an exact distance: a box's size depends on the object's real
 # size too, so this is only a rough "close" / "a bit farther" split.
 CLOSE_HEIGHT_RATIO = 0.5
+
+# With depth: an object also counts as "close" when its closeness (0..1) is
+# at least DEPTH_CLOSE and its box is at least DEPTH_MIN_HEIGHT_RATIO of the
+# frame height. Depth is scaled per frame, so the nearest thing in an empty
+# room always looks near; the height check stops that from becoming "close".
+DEPTH_CLOSE = 0.7
+DEPTH_MIN_HEIGHT_RATIO = 0.2
+
+# Smoothing for the drawn boxes and closeness: 0 = frozen, 1 = no smoothing.
+# Lower values stop the boxes jittering but make them lag a little.
+SMOOTHING = 0.5
 
 # "Approaching" = the box area grew by at least APPROACH_GROWTH times
 # within the last APPROACH_WINDOW_S seconds.

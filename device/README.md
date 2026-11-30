@@ -47,16 +47,20 @@ main.py                  Live feed, overlays, key controls
 config.py                All settings in one place
 camera/camera_manager.py Reusable Camera class (no display code)
 vision/detector.py       YOLO detection + tracking
-vision/describe.py       Box -> position and nearness words
+vision/depth.py          Rough depth (Depth Anything V2 Small)
+vision/describe.py       Box -> position, nearness and closeness
+display/topdown.py       Top-down panel next to the camera image
 world_state/state.py     Thread-safe current scene
-tests/                   Smoke tests (python -m tests.test_stage_a)
+tests/                   Smoke tests (python -m tests.test_stage_a,
+                         python -m tests.test_stage_a_plus)
 docs/decision_log.md     Design decisions and reasons
 ```
 
 ## Status
 
 - [x] **Phase 1 – Camera integration** (live feed, FPS counter, snapshots)
-- [x] **Stage A – Object detection** (YOLO26n with tracking, position and nearness)
+- [x] **Stage A – Object detection** (YOLO26s with tracking, position and nearness,
+      rough depth, smoothed boxes and a top-down view)
 - [ ] Stage B – Voice output and safety alerts
 - [ ] Stage C – Speech recognition (push-to-talk)
 - [ ] Stage D – Conversation

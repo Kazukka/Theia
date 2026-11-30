@@ -8,12 +8,18 @@ change halfway through being described.
 
 The "short history" is the last ~1 second of box areas per tracked object,
 which is what tells us whether something is approaching.
+
+Boxes and closeness are smoothed per tracked object (a moving average), so
+the display doesn't jitter from frame to frame. The approach check uses the
+raw boxes, so smoothing never delays a warning.
 """
 
 import threading
 import time
 from collections import deque
 from dataclasses import dataclass
+
+import numpy as np
 
 import config
 from vision import describe
@@ -26,7 +32,9 @@ class SceneObject:
     track_id: int | None    # None if the tracker hasn't confirmed it yet
     label: str              # e.g. "chair"
     confidence: float
-    box: describe.Box
+    box: describe.Box       # smoothed
+    offset: float           # -1 (left edge) .. 1 (right edge)
+    closeness: float | None # 0 (far) .. 1 (near) from depth; None without depth
     position: str           # "to your left" / "ahead" / "to your right"
     nearness: str           # "close" / "a bit farther"
     approaching: bool
@@ -46,22 +54,36 @@ class WorldState:
         # track_id -> recent (time, box area) samples
         self._areas: dict[int, deque[tuple[float, int]]] = {}
         self._last_seen: dict[int, float] = {}
+        # track_id -> smoothed (box as floats, closeness)
+        self._smoothed: dict[int, tuple[list[float], float | None]] = {}
 
     def update(self, detections: list[Detection], frame_width: int,
-               frame_height: int, now: float | None = None) -> None:
-        """Replace the current scene with a new set of detections."""
+               frame_height: int, closeness_map: np.ndarray | None = None,
+               now: float | None = None) -> None:
+        """Replace the current scene with a new set of detections.
+
+        closeness_map is the latest output of DepthEstimator.estimate(),
+        or None when depth is turned off.
+        """
         now = time.monotonic() if now is None else now
         with self._lock:
             objects = []
             for d in detections:
+                closeness = None
+                if closeness_map is not None:
+                    closeness = describe.box_closeness(closeness_map, d.box)
+                approaching = self._record_and_check(d, now)
+                box, closeness = self._smooth(d, closeness)
                 objects.append(SceneObject(
                     track_id=d.track_id,
                     label=d.label,
                     confidence=d.confidence,
-                    box=d.box,
-                    position=describe.position(d.box, frame_width),
-                    nearness=describe.nearness(d.box, frame_height),
-                    approaching=self._record_and_check(d, now),
+                    box=box,
+                    offset=describe.offset(box, frame_width),
+                    closeness=closeness,
+                    position=describe.position(box, frame_width),
+                    nearness=describe.nearness(box, frame_height, closeness),
+                    approaching=approaching,
                 ))
             self._forget_old_tracks(now)
             self._scene = Scene(objects=tuple(objects), updated_at=now)
@@ -72,6 +94,29 @@ class WorldState:
             return self._scene
 
     # --- internals (called with the lock held) ---
+
+    def _smooth(self, d: Detection,
+                closeness: float | None) -> tuple[describe.Box, float | None]:
+        """Moving average of this object's box and closeness.
+
+        new = old + SMOOTHING * (measured - old). Objects without a track ID
+        can't be matched across frames, so they are returned unchanged.
+        """
+        if d.track_id is None:
+            return d.box, closeness
+        a = config.SMOOTHING
+        previous = self._smoothed.get(d.track_id)
+        if previous is None:
+            box, close = [float(v) for v in d.box], closeness
+        else:
+            old_box, old_close = previous
+            box = [o + a * (n - o) for o, n in zip(old_box, d.box)]
+            if closeness is None or old_close is None:
+                close = closeness
+            else:
+                close = old_close + a * (closeness - old_close)
+        self._smoothed[d.track_id] = (box, close)
+        return tuple(int(round(v)) for v in box), close
 
     def _record_and_check(self, d: Detection, now: float) -> bool:
         """Store this box's area and say whether the object is approaching."""
@@ -99,3 +144,4 @@ class WorldState:
         for tid in gone:
             del self._last_seen[tid]
             del self._areas[tid]
+            self._smoothed.pop(tid, None)

@@ -30,3 +30,15 @@
 |----------|--------|-------------------------|
 | Python app in `device/`, Lovable website at the repo root | Lovable syncs the repo root, so the website has to stay there. Keeping the device app in its own folder lets both live in one repo without touching each other's files. | Separate repos (two places to look); website in a subfolder (breaks the Lovable sync) |
 | File paths in `config.py` built from the folder of `config.py` | The model and snapshot folder are found the same way whether the app is started from `device/` or from the repo root. | Paths relative to the current directory (a run from the root would download a second copy of the model there) |
+
+## Stage A upgrade – depth, smoothing and top-down view
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| YOLO26s instead of YOLO26n | Finds more and smaller objects. Together with depth it still runs at about 40 ms on the RTX 2050 when both run on the same frame. Nano is one line away in `config.py` for slower machines. | YOLO26m (more accurate, too slow next to depth on 4 GB VRAM); staying on nano |
+| Depth Anything V2 Small for relative depth | Small (25M parameters, 84 MB VRAM in half precision), runs in ~20 ms at 252 px input, and works offline after one download. Gives "nearer / farther", which is all Theia claims. | MiDaS small (older, less accurate); metric-depth models (would tempt us to say metres, which a single webcam can't do reliably); stereo camera (extra hardware) |
+| Own resize and normalisation before the depth model | The Hugging Face processor resized on the CPU at 518 px and took ~57 ms. Resizing with OpenCV to 252 px brought it to ~20 ms. | Using the processor as is |
+| Depth every 2nd frame | Depth changes slowly; the last map is reused in between. | Every frame (slower); a separate thread (more complex) |
+| Depth scaled 0..1 per frame (2nd–98th percentile) | The model's output has no fixed scale, so each frame is scaled by itself. Downside: the nearest thing always looks near, so depth alone may only call something "close" if its box is at least 20% of the frame height. | Fixed scale (breaks when the scene changes) |
+| Moving-average smoothing per track ID | Stops boxes and the top-down dots jittering. The approach check still uses the raw boxes, so warnings are not delayed. | Kalman filter (better, harder to explain); no smoothing |
+| Top-down panel, stretched fan, "not to scale" label | Shows at a glance where things are around the user, like a car display. It is labelled as relative so nobody reads it as a map in metres. | Distances on the panel (against the no-exact-distance rule); no panel |
