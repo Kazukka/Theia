@@ -13,6 +13,7 @@ kept in memory and on disk, so they start almost instantly.
 """
 
 import hashlib
+import io
 import os
 import queue
 import re
@@ -32,7 +33,7 @@ class SoundDevicePlayer:
         import sounddevice
         self.sd = sounddevice
 
-    def play(self, samples: np.ndarray, rate: int) -> None:
+    def play(self, samples: np.ndarray, rate: int, text: str = "") -> None:
         self.sd.play(samples, rate)  # returns at once; audio plays in the background
 
     def is_playing(self) -> bool:
@@ -65,6 +66,7 @@ class Speaker:
         self.stopping = threading.Event()
 
         self.last_text = ""           # shown as a caption on screen
+        self.played_generation = 0    # generation of the last clip handed to the player
         self.last_latency = None      # seconds from say()/alert() to its first sound
 
     # ---------------- Public ----------------
@@ -174,7 +176,12 @@ class Speaker:
                 continue
             self.playing = True
             try:
-                self.player.play(samples, rate)
+                if generation != self.played_generation:
+                    # First clip after a warning or interruption: make sure nothing
+                    # older is still playing (the browser may still be playing it).
+                    self.player.stop()
+                    self.played_generation = generation
+                self.player.play(samples, rate, text)
                 if asked is not None:
                     self.last_latency = time.perf_counter() - asked
                 if text:  # chimes have no text
@@ -204,13 +211,21 @@ def _drain(q: queue.Queue) -> None:
             return
 
 
-def _write_wav(path: str, samples: np.ndarray, rate: int) -> None:
+def _write_wav(path, samples: np.ndarray, rate: int) -> None:
+    """Write 16-bit mono WAV to a file path or a file-like object."""
     pcm = (np.clip(samples, -1, 1) * 32767).astype(np.int16)
     with wave.open(path, "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(rate)
         wav.writeframes(pcm.tobytes())
+
+
+def wav_bytes(samples: np.ndarray, rate: int) -> bytes:
+    """Audio as WAV file bytes, e.g. to send to a browser."""
+    buffer = io.BytesIO()
+    _write_wav(buffer, samples, rate)
+    return buffer.getvalue()
 
 
 def _read_wav(path: str) -> tuple[np.ndarray, int]:

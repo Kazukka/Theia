@@ -135,6 +135,24 @@ def greeting(name: str, now: datetime, rng: random.Random = random) -> str:
     return rng.choice(GREETINGS[_part_of_day(now.hour)]).format(name=name)
 
 
+WEB_GREETINGS = [
+    "Hello, I'm Theia. Point your camera around and I'll tell you what I notice. "
+    "Hold the talk button whenever you want to ask me something.",
+    "Hi there, I'm Theia. I'll describe what your camera sees and warn you if something's close. "
+    "Hold the talk button to ask me anything.",
+]
+
+# Played by the website (pre-generated, see server/make_offline_clip.py) when
+# the connection drops, so silence is never mistaken for a clear path.
+OFFLINE_CLIP = ("Theia is offline right now, so I can't see anything. "
+                "Please don't rely on me until I'm back.")
+
+
+def web_greeting(rng: random.Random = random) -> str:
+    """Greeting for a website visitor (we don't know their name)."""
+    return rng.choice(WEB_GREETINGS)
+
+
 def goodbye(name: str, now: datetime, rng: random.Random = random) -> str:
     key = "night" if _part_of_day(now.hour) == "night" else "other"
     return rng.choice(GOODBYES[key]).format(name=name)

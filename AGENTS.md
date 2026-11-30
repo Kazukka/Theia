@@ -36,3 +36,13 @@ use the editor.
 ## device/ folder
 
 The device/ folder is a separate Python project. Never modify, move or delete anything inside device/.
+
+## Live demo (/live)
+
+`src/routes/live.tsx`, `src/lib/theia-live.ts` and `public/theia-offline.wav` connect the site to Theia's server on the project laptop. Visual restyling of the page is fine, but keep this logic intact:
+
+- Do not change the WebSocket messages, the access-code field, the "frame_done" handshake (one frame at a time, old frames dropped), or the 16 kHz microphone format; they must match `device/server/app.py`.
+- Play only the audio the server sends. Never use `speechSynthesis` or the Web Speech API.
+- Keep "stop" interrupting playback (hazard warnings come next) and keep the offline clip playing when the connection drops, so silence is never mistaken for a clear path.
+- Keep the Start button, the hold-to-talk button and their keyboard and screen-reader support (`aria-pressed`, `role="status"`).
+- Never store the access code; never record or save camera frames or audio.

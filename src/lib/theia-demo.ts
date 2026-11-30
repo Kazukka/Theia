@@ -14,9 +14,10 @@ export function nextDemoStep(current: number): number | null {
 
 export const developmentPhases = [
   { name: "Camera capture", status: "done" },
-  { name: "Object detection", status: "planned" },
-  { name: "Visible expressions", status: "planned" },
-  { name: "Voice output", status: "planned" },
-  { name: "Conversation", status: "planned" },
+  { name: "Object detection", status: "done" },
+  { name: "Voice output", status: "done" },
+  { name: "Conversation", status: "done" },
+  { name: "Live web demo", status: "done" },
+  { name: "Voice navigation", status: "planned" },
   { name: "Wearable", status: "planned" },
 ] as const;

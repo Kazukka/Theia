@@ -5,9 +5,19 @@ describe("Theia concept rules", () => {
   it("starts with optional voice off", () => {
     expect(INITIAL_VOICE_ENABLED).toBe(false);
   });
-  it("marks only camera capture as done", () => {
-    expect(developmentPhases.filter((phase) => phase.status === "done").map((phase) => phase.name)).toEqual(["Camera capture"]);
-    expect(developmentPhases.slice(1).every((phase) => phase.status === "planned")).toBe(true);
+  it("marks the built stages as done and the rest as planned", () => {
+    expect(
+      developmentPhases.filter((phase) => phase.status === "done").map((phase) => phase.name),
+    ).toEqual([
+      "Camera capture",
+      "Object detection",
+      "Voice output",
+      "Conversation",
+      "Live web demo",
+    ]);
+    expect(
+      developmentPhases.filter((phase) => phase.status === "planned").map((phase) => phase.name),
+    ).toEqual(["Voice navigation", "Wearable"]);
   });
   it("ends after the fourth simulated caption rather than looping", () => {
     expect(nextDemoStep(0)).toBe(1);

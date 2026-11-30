@@ -25,19 +25,16 @@ import cv2
 import numpy as np
 
 import config
-from alerts.announcer import Announcer
-from alerts.view_monitor import ViewMonitor
 from camera import Camera
 from conversation.companion import Companion
+from core.pipeline import Models, Pipeline
 from display.topdown import GREEN, RED, WHITE, draw_topdown, urgency_colour
 from listening.listener import Listener
 from listening.transcriber import Transcriber
 from persona import persona
-from vision.detector import Detector
-from vision.view_check import check_view
 from voice.engines import load_engine
 from voice.speaker import Speaker
-from world_state import Scene, WorldState
+from world_state import Scene
 
 # Key codes returned by cv2.waitKey()
 KEY_ESC = 27
@@ -192,22 +189,8 @@ def main() -> None:
             speaker.alert(persona.CAMERA_UNAVAILABLE)
             raise
 
-        print("Loading the detection model...")
-        detector = Detector()
-        print(f"Detection running on: {detector.device}")
-
-        depth = None
-        if config.DEPTH_ENABLED:
-            print("Loading the depth model...")
-            # Imported here so the app still starts without depth installed
-            # when DEPTH_ENABLED is False.
-            from vision.depth import DepthEstimator
-            depth = DepthEstimator(detector.device)
-        closeness_map = None  # latest depth result, reused between depth runs
-
-        world = WorldState()
-        announcer = Announcer()
-        view = ViewMonitor()
+        models = Models()
+        pipeline = Pipeline(models, speaker)
 
         # Create the window up front so we can detect when it is closed.
         cv2.namedWindow(config.WINDOW_NAME, cv2.WINDOW_NORMAL)
@@ -215,7 +198,6 @@ def main() -> None:
 
         prev_time = time.time()
         fps = 0.0
-        frame_count = 0
 
         while True:
             success, frame = camera.read()
@@ -235,29 +217,8 @@ def main() -> None:
             if elapsed > 0:
                 fps = 0.9 * fps + 0.1 * (1.0 / elapsed)
 
-            # --- Can we see at all? ---
-            message = view.update(check_view(frame))
-            if message:
-                print(f"Theia: {message}")
-                speaker.alert(message)
-
-            # --- Detection and depth ---
-            if depth is not None and frame_count % config.DEPTH_EVERY_N_FRAMES == 0:
-                closeness_map = depth.estimate(frame)
-            if frame_count % config.DETECT_EVERY_N_FRAMES == 0:
-                height, width = frame.shape[:2]
-                world.update(detector.detect(frame), width, height, closeness_map, frame=frame)
-            frame_count += 1
-            scene = world.snapshot()
-
-            # --- Speech: only describe the scene while the view is usable ---
-            if view.can_see:
-                for utterance in announcer.update(scene):
-                    print(f"Theia: {utterance.text}")
-                    if utterance.hazard:
-                        speaker.alert(utterance.text)   # hazards always get through
-                    elif not listener.busy:
-                        speaker.say(utterance.text)     # don't talk over the user
+            # --- View check, detection, depth, warnings and descriptions ---
+            scene = pipeline.process(frame, user_talking=listener.busy)
 
             # --- The user spoke ---
             for heard in listener.heard():
@@ -268,7 +229,7 @@ def main() -> None:
             # Keep a clean copy for saving, so snapshots don't contain overlays.
             clean_frame = frame.copy()
             draw_scene(frame, scene)
-            draw_overlays(frame, fps, detector.device, depth is not None)
+            draw_overlays(frame, fps, models.detector.device, models.depth is not None)
             draw_caption(frame, speaker.last_text)
             draw_listening(frame, listener, companion)
             # Camera image on the left, top-down panel on the right.

@@ -176,3 +176,31 @@ h1,h2,h3 { font-family:var(--font-heading); font-weight:400; letter-spacing:0; }
   .scenario-list { grid-template-columns:1fr; margin-top:28px; } .roadmap { grid-template-columns:1fr 1fr; gap:34px 20px; } .roadmap h3 { font-size:17px; } .closing-note { margin-top:45px; } .footer-inner { align-items:flex-start; } .footer-credit { max-width:220px; } .concept-dialog { padding:22px; } .demo-caption p { font-size:18px; }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+/* ---------- Live demo (/live): logic in src/lib/theia-live.ts ---------- */
+.live-back { display:inline-flex; align-items:center; gap:7px; font-size:14px; color:var(--foreground); text-decoration:none; }
+.live-back:hover { color:var(--primary); }
+.live-back svg { width:17px; height:17px; }
+.live-section { padding-block:56px; }
+.live-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:48px; align-items:start; }
+.live-title { font-size:54px; line-height:1.15; margin:12px 0 18px; }
+.live-status { display:flex; gap:10px; align-items:flex-start; margin:22px 0; padding:13px 16px; border:1px solid var(--border); border-radius:var(--radius); background:var(--card); font-size:15px; }
+.live-status svg { flex:none; width:19px; height:19px; margin-top:4px; color:var(--muted-foreground); }
+.live-status-live { border-color:var(--sage); } .live-status-live svg { color:var(--sage); }
+.live-status-offline, .live-status-error { border-color:var(--destructive); } .live-status-offline svg, .live-status-error svg { color:var(--destructive); }
+.live-form { display:grid; gap:8px; max-width:440px; }
+.live-form label { font-weight:600; font-size:14px; margin-top:8px; }
+.live-form input { min-height:48px; padding:10px 14px; border:1px solid var(--border); border-radius:var(--radius); background:var(--card); color:var(--foreground); font:inherit; }
+.live-start { margin-top:18px; min-height:64px; font-size:18px; }
+.live-controls { display:grid; gap:14px; max-width:440px; }
+.live-talk { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:190px; width:100%; border:none; border-radius:calc(var(--radius) * 3); background:var(--primary); color:var(--primary-foreground); font:inherit; font-size:22px; font-weight:700; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; transition:transform .15s, background .15s; }
+.live-talk svg { width:44px; height:44px; }
+.live-talk:disabled { opacity:.5; cursor:not-allowed; }
+.live-talk.is-talking { background:var(--sage); transform:scale(.98); }
+.live-view { display:grid; gap:18px; }
+.live-video { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:calc(var(--radius) * 2); background:var(--muted); border:1px solid var(--border); }
+.live-captions { border:1px solid var(--border); border-radius:calc(var(--radius) * 2); background:var(--card); padding:18px 22px; }
+.live-captions-title { font-size:20px; margin-bottom:10px; }
+.live-heard { font-style:italic; color:var(--muted-foreground); font-size:15px; }
+.live-caption-list { margin:0; padding-left:20px; display:grid; gap:8px; }
+.live-caption-list li:first-child { font-weight:600; }
+@media(max-width:900px) { .live-layout { grid-template-columns:1fr; gap:30px; } .live-view { order:-1; } .live-title { font-size:42px; } }

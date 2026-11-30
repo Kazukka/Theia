@@ -202,7 +202,7 @@ class FakePlayer:
     def __init__(self):
         self.played, self.end = [], 0.0
 
-    def play(self, samples, rate):
+    def play(self, samples, rate, text=""):
         self.played.append(len(samples))
         self.end = time.monotonic() + len(samples) / rate
 

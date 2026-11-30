@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowRight, AudioLines, Camera, Check, CircleCheck, DoorClosed, Eye, Footprints, Heart, MapPin, MessageCircle, Play, ScanEye, ShieldCheck, Smile, Sparkles, Users, Zap, AppWindow } from "lucide-react";
+import { ArrowDown, ArrowRight, AudioLines, Camera, Radio, Check, CircleCheck, DoorClosed, Eye, Footprints, Heart, MapPin, MessageCircle, Play, ScanEye, ShieldCheck, Smile, Sparkles, Users, Zap, AppWindow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConceptDemo } from "@/components/concept-demo";
 import { developmentPhases } from "@/lib/theia-demo";
@@ -60,12 +60,12 @@ function Index() {
           <h1 id="hero-title">Theia.</h1>
           <p className="hero-promise">A little more of the world,<br />by your side.</p>
           <p className="hero-description">An AI visual companion being built for blind and visually impaired people. To notice the little things—and share them gently.</p>
-          <div className="hero-actions"><Button asChild size="lg"><a href="#how-it-works">See how it works <ArrowDown aria-hidden="true" /></a></Button><Button variant="outline" size="lg" onClick={openDemo}><Play aria-hidden="true" /> Concept demo</Button></div>
+          <div className="hero-actions"><Button asChild size="lg"><a href="#how-it-works">See how it works <ArrowDown aria-hidden="true" /></a></Button><Button asChild size="lg"><Link to="/live"><Radio aria-hidden="true" /> Try Theia live</Link></Button><Button variant="outline" size="lg" onClick={openDemo}><Play aria-hidden="true" /> Concept demo</Button></div>
           <p className="hero-footnote"><Heart aria-hidden="true" /> Built with care. Still taking its first steps.</p>
         </div></div>
       </section>
 
-      <div className="status-band"><div className="page-width status-inner"><Camera aria-hidden="true" /><strong>Where we are today: camera capture works.</strong><span className="status-divider" aria-hidden="true" /><span className="status-detail">Detection, expressions, and voice are still ahead.</span></div></div>
+      <div className="status-band"><div className="page-width status-inner"><Camera aria-hidden="true" /><strong>Where we are today: Theia sees, speaks and listens.</strong><span className="status-divider" aria-hidden="true" /><span className="status-detail">Object detection, voice warnings and conversation work. Navigation is still ahead.</span></div></div>
 
       <section id="story" className="section"><div className="page-width problem-layout">
         <div><span className="eyebrow">The reason behind Theia</span><h2>A cane tells you a lot.<br />But not everything.</h2><p className="section-intro">A white cane is a trusted guide. It helps you feel the ground and find obstacles. But some parts of the world are a little further out of reach.</p><p className="section-intro">Theia begins with a simple question: what if a companion could quietly share those missing details?</p></div>
@@ -83,14 +83,14 @@ function Index() {
           <div className="flow-node"><span className="flow-icon"><Eye /></span><span className="flow-label">World state</span></div><ArrowRight className="flow-arrow" />
           <div className="flow-paths"><div className="flow-path"><Zap />Fast safety alerts</div><div className="flow-path"><MessageCircle />Conversational AI</div></div><ArrowRight className="flow-arrow" />
           <div className="flow-node"><span className="flow-icon"><AudioLines /></span><span className="flow-label">Voice in earphones</span></div>
-        </div><p className="flow-note">The planned system. Only the camera-capture stage is implemented today.</p>
+        </div><p className="flow-note">This pipeline is working today. Try it on the live demo page.</p>
       </div></section>
 
       <section className="section everyday-section" id="everyday"><div className="page-width"><span className="eyebrow">Small moments. Meaningful details.</span><h2>A companion for the everyday.</h2><p className="section-intro">A few situations that inspire the project. These are imagined examples, not current capabilities.</p><div className="scenario-list">{scenarios.map(({ icon: Icon, title, description, line }) => <article className="scenario" key={title}><div className="scenario-icon"><Icon aria-hidden="true" /></div><div><h3>{title}</h3><p>{description}</p><q>{line}</q></div></article>)}</div></div></section>
 
       <section className="section principles-section" id="principles"><div className="page-width principles-layout"><div><span className="eyebrow">What matters most</span><h2>Helpful. Respectful.<br />Honest.</h2><p className="section-intro">Trust isn’t an extra feature. It’s the starting point.</p><ShieldCheck size={43} strokeWidth={1.1} aria-hidden="true" /></div><div>{principles.map(({ title, text }) => <div className="principle" key={title}><Check aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></div>)}</div></div></section>
 
-      <section className="section" id="roadmap"><div className="page-width"><span className="eyebrow">One thoughtful step at a time</span><h2>A small beginning. A longer journey.</h2><p className="section-intro">Theia is an early-development, third-year engineering mini project. Here’s what’s done, and what’s still to come.</p><ol className="roadmap">{developmentPhases.map((phase, i) => <li className={phase.status === "done" ? "completed" : ""} key={phase.name}><span className="roadmap-dot" aria-hidden="true" /><span className="phase-number">Phase {i + 1}</span><h3>{phase.name}</h3><span className="phase-status">{phase.status === "done" ? "✓ Done" : "Planned"}</span></li>)}</ol><p className="quiet-note">No promised dates. Just learning, testing, and building carefully.</p><div className="closing-note"><h3>Every little detail starts with an idea.</h3><p>Take a look at a short, simulated glimpse of what Theia could become.</p><Button variant="outline" onClick={openDemo}><Play aria-hidden="true" /> Explore the concept demo</Button></div></div></section>
+      <section className="section" id="roadmap"><div className="page-width"><span className="eyebrow">One thoughtful step at a time</span><h2>A small beginning. A longer journey.</h2><p className="section-intro">Theia is an early-development, third-year engineering mini project. Here’s what’s done, and what’s still to come.</p><ol className="roadmap">{developmentPhases.map((phase, i) => <li className={phase.status === "done" ? "completed" : ""} key={phase.name}><span className="roadmap-dot" aria-hidden="true" /><span className="phase-number">Phase {i + 1}</span><h3>{phase.name}</h3><span className="phase-status">{phase.status === "done" ? "✓ Done" : "Planned"}</span></li>)}</ol><p className="quiet-note">No promised dates. Just learning, testing, and building carefully.</p><div className="closing-note"><h3>Every little detail starts with an idea.</h3><p>Take a look at a short, simulated glimpse of what Theia could become.</p><div className="hero-actions"><Button asChild><Link to="/live"><Radio aria-hidden="true" /> Try Theia live</Link></Button><Button variant="outline" onClick={openDemo}><Play aria-hidden="true" /> Explore the concept demo</Button></div></div></div></section>
 
       <footer className="site-footer"><div className="page-width footer-inner"><Brand footer /><div className="footer-credit"><p>Imagined &amp; made by <strong>Ankit.</strong></p><p>A third-year engineering mini project · Still growing.</p></div></div></footer>
       <ConceptDemo open={demoOpen} onOpenChange={setDemoOpen} onCloseFocus={() => demoTrigger.current?.focus()} />

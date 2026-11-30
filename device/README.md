@@ -50,6 +50,46 @@ venv\Scripts\activate
 python main.py
 ```
 
+## Web mode: the live demo on the website
+
+The website's `/live` page uses this laptop as Theia's engine. Visitors need
+the server address and your access code; one visitor at a time.
+
+One-off setup: install Cloudflare's free tunnel tool.
+
+```cmd
+winget install --id Cloudflare.cloudflared
+```
+
+Each time you want the demo online, open **two** terminals.
+
+Terminal 1, the Theia server (pick your own secret code, 8+ characters):
+
+```cmd
+cd "D:\mini project\Theia\device"
+set THEIA_ACCESS_CODE=pick-a-long-secret
+venv\Scripts\python.exe -m server
+```
+
+Wait for `Theia is ready on port 8000.`
+
+Terminal 2, the tunnel:
+
+```cmd
+cloudflared tunnel --url http://localhost:8000
+```
+
+It prints an address like `https://something-random.trycloudflare.com`. That
+address changes every time you start the tunnel. Visitors open
+`https://<your-site>/live`, paste the address, type the access code and press
+**Start Theia**. You can also share
+`https://<your-site>/live?server=something-random.trycloudflare.com` so the
+address is filled in.
+
+To stop: press Ctrl+C in both terminals. When the server is off, the page says
+Theia is offline. The desktop app (`python main.py`) and the server can't use
+the camera models at the same time, so run one or the other.
+
 ## Controls
 
 | Key            | Action                                   |
@@ -89,13 +129,19 @@ conversation/local.py    Offline answers: what's around, who's here, the time
 conversation/brain.py    Theia's persona prompt, shared helpers, and the Claude brain
 conversation/brain_local.py Free brain: Gemma 3 on the laptop through Ollama
 conversation/companion.py Chooses online or offline, answers on a background thread
+core/pipeline.py         Per-frame work shared by the desktop app and the web server
+server/app.py            Web server for the /live page (WebSocket, access code)
+server/session.py        One website visitor: same pipeline, voice and brain as desktop
+server/web_player.py     Sends Theia's speech to the browser instead of the speakers
+server/make_offline_clip.py Records the "Theia is offline" clip for the website
 setup_models.py          One-off downloads, detector build, warning generation
 world_state/state.py     Thread-safe current scene
 tests/                   Smoke tests (python -m tests.test_stage_a,
                          python -m tests.test_stage_a_plus,
                          python -m tests.test_stage_b,
                          python -m tests.test_stage_c,
-                         python -m tests.test_stage_d)
+                         python -m tests.test_stage_d,
+                         python -m tests.test_web_server <code> with the server running)
 docs/decision_log.md     Design decisions and reasons
 ```
 
@@ -113,7 +159,8 @@ docs/decision_log.md     Design decisions and reasons
 - [x] **Stage D – Conversation** (friend-like answers using the camera photo, from a
       free local model by default or Claude optionally; English and Hindi; offline
       answers as a fallback)
-- [ ] Web mode – the `/live` page on the website, phone camera and microphone
+- [x] **Web mode** – the `/live` page on the website: phone camera and microphone,
+      Theia's voice from this laptop, access code, one visitor at a time
 - [ ] Stage E – Voice navigation
 
 Theia never recognises or identifies people. It only says that someone is there.

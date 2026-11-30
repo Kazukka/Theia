@@ -112,3 +112,22 @@
 | Default brain: Gemma 3 4B on the laptop through Ollama | The user wants Theia free. A local model costs nothing, has no limits, keeps photos on the laptop and works offline. Gemma 3 can look at images and is multilingual (including Hindi), so it can use the same photo and persona as the Claude brain. The website demo also runs through the laptop's server, so visitors use it for free too. | Claude (about one US cent per question); Google Gemini's free tier (rate limits, and on the free tier Google may use the photos sent to improve its products); offline keyword answers only |
 | The brain is one setting (`BRAIN = "local"`, `"claude"` or `"off"`) | Switching needs no code changes. Both brains share the persona prompt and stream answers sentence by sentence through the same interface. | Separate code paths for each brain |
 | Ollama installed by the user, model downloaded by `setup_models.py` | Ollama is a normal Windows program; the model download is part of the one setup command. | Bundling the model in the repository (3.3 GB, far too big for git) |
+
+## Web mode – the live demo on the website
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| The laptop is the engine; the website only carries camera, microphone and sound | Lovable hosts the page for free, but the models need a GPU. Running them on the laptop keeps the demo free and uses the same code as the desktop app. | A cloud GPU server (costs money); running models in the browser (too heavy for phones) |
+| A shared `core/pipeline.py` for both desktop and web | The per-frame work (view check, depth, detection, warnings, descriptions) is written once, so the two modes can't drift apart. | Copying the loop into the server |
+| The normal Speaker with a `WebPlayer` | Queueing, hazard interruption and the warning cache work exactly as on the desktop; the player only sends WAV to the browser instead of the speakers. | A separate web voice (duplicated logic) |
+| WebSocket with small binary messages (first byte says frame, mic audio or speech) | One connection carries everything both ways with little overhead. | Separate HTTP requests per frame (slower, more code) |
+| Next frame only after "frame_done", 4 frames a second | Frames never queue up; if the server is busy the browser simply skips frames, so Theia always reacts to the newest view. Measured round trip: ~50 ms per frame. | Streaming frames freely (delays build up) |
+| Rear camera by default, 640 px JPEG frames | Theia should see what is in front of the user; 640 px is enough for detection and quick to upload from a phone. | Full-resolution frames |
+| The page plays only Theia's own audio | The browser's built-in speech would sound different and could say things Theia didn't. A "stop" message clears playback before warnings. | Browser speechSynthesis |
+| Pre-recorded "Theia is offline" clip on the website | If the connection drops, the page says so out loud, so silence is never mistaken for a clear path. It also plays if the server can't be reached at all. | Silent failure; a visual message only |
+| Secret access code from an environment variable, checked with `compare_digest` | Only people you give the code to can use your laptop's camera models. The server refuses to start without a code of 8+ characters, and the code is never written into the code or the page. | No code (anyone could connect); a code in the repository |
+| One visitor at a time | The laptop's GPU can serve one person smoothly; a second visitor gets a clear "busy" message. | Several visitors sharing the GPU |
+| Server listens on 127.0.0.1 only, reached through a Cloudflare quick tunnel | The laptop isn't opened to the network. The tunnel gives an HTTPS address, which the HTTPS website needs, without router setup. The address changes per run, so the page has an address field (and accepts `?server=`). | Port forwarding (exposes the laptop); a fixed tunnel (needs a domain) |
+| Frames and audio handled in memory only, visitors' speech not logged | Privacy: nothing from a visitor is stored. | Logging for debugging |
+| Hold-to-talk button works with touch, mouse and keyboard, with `aria-pressed` and a status region | Blind visitors use screen readers and keyboards; the button is large and announces its state. | A small tap-to-toggle mic button |
+| ScriptProcessorNode for the microphone | Works in every browser without a separate worklet file. It is marked old, but still supported. | AudioWorklet (more code, extra file) |

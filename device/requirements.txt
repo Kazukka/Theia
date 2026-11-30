@@ -40,3 +40,8 @@ anthropic==2.14.0
 
 # Stage D: the free local brain (talks to Ollama, installed separately)
 ollama==0.6.3
+
+# Web mode: the server for the website's /live page
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+websockets==17.4

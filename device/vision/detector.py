@@ -56,18 +56,24 @@ class Detector:
         if list(self.model.names.values()) != VOCABULARY:
             print("vision/vocabulary.py has changed since the detector was built. "
                   "Run: python -m vision.prepare_vocabulary")
+        self.fresh = True  # the next frame starts new tracks
+
+    def reset_tracking(self) -> None:
+        """Forget all tracked objects, e.g. when a new web visitor connects."""
+        self.fresh = True
 
     def detect(self, frame) -> list[Detection]:
         """Run detection + tracking on one BGR frame."""
         result = self.model.track(
             frame,
-            persist=True,               # keep track IDs between calls
+            persist=not self.fresh,     # keep track IDs between calls
             tracker="bytetrack.yaml",
             conf=config.CONFIDENCE_THRESHOLD,
             device=self.device,
             verbose=False,
         )[0]
 
+        self.fresh = False
         boxes = result.boxes
         ids = boxes.id.int().tolist() if boxes.id is not None else [None] * len(boxes)
         detections = []

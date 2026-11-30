@@ -187,3 +187,9 @@ BRAIN_MODEL = "claude-opus-5-5"
 BRAIN_IMAGE_WIDTH = 768
 # How many earlier question-and-answer pairs Claude remembers.
 BRAIN_HISTORY_TURNS = 8
+
+# ---------------- Web server (the website's /live page) ----------------
+# Start with: set THEIA_ACCESS_CODE=... then python -m server
+# The server only listens on this computer; a Cloudflare tunnel makes it
+# reachable from the website.
+SERVER_PORT = 8000
