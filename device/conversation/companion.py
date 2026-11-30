@@ -1,0 +1,84 @@
+"""
+companion.py - From "the user said something" to Theia's spoken reply.
+
+Uses the online brain (Claude) when it can, and the offline keyword answers
+when it can't (no API key, no internet). The answer is worked out on a
+background thread, so the camera and the hazard warnings never wait for it.
+
+If the user starts talking again while Theia is still answering, the rest of
+the old answer is dropped (cancel()).
+"""
+
+import os
+import threading
+from datetime import datetime
+
+import numpy as np
+
+import config
+from conversation.local import local_reply
+from persona import persona
+from world_state import Scene
+
+
+def speaking_language(lang: str) -> str:
+    """Theia can only speak the languages it has voices for; English otherwise."""
+    return lang if lang in config.VOICES else "en"
+
+
+class Companion:
+    def __init__(self, speaker) -> None:
+        self.speaker = speaker
+        self.turn = 0          # increases with every question; older answers stop
+        self.thinking = False
+        self.brain = None
+        self.offline_reason = None
+        try:
+            from conversation.brain import Brain
+            if not os.environ.get("ANTHROPIC_API_KEY"):
+                raise RuntimeError("ANTHROPIC_API_KEY is not set")
+            self.brain = Brain()
+        except Exception as error:
+            self.offline_reason = str(error)
+
+    @property
+    def online(self) -> bool:
+        return self.brain is not None
+
+    def cancel(self) -> None:
+        """The user started talking: stop the current answer."""
+        self.turn += 1
+
+    def respond(self, text: str, lang: str, frame: np.ndarray, scene: Scene) -> None:
+        """Answer in the background. text == "" means nothing was understood."""
+        self.turn += 1
+        if not text:
+            self.speaker.say(persona.DIDNT_CATCH)
+            return
+        threading.Thread(target=self._answer, daemon=True,
+                         args=(self.turn, text, lang, frame.copy(), scene)).start()
+
+    def _answer(self, turn: int, text: str, lang: str, frame, scene: Scene) -> None:
+        voice_lang = speaking_language(lang)
+        self.thinking = True
+        try:
+            if self.brain is not None:
+                try:
+                    answer = self.brain.ask(
+                        text, lang, frame, scene,
+                        on_sentence=lambda s: self.speaker.say(s, voice_lang),
+                        still_wanted=lambda: turn == self.turn)
+                    print(f"Theia: {answer}")
+                    return
+                except Exception as error:
+                    print(f"Online brain unavailable ({type(error).__name__}: {error}); "
+                          "answering offline.")
+                    if turn == self.turn:
+                        self.speaker.say(persona.BRAIN_UNREACHABLE)
+            # Offline: simple answers in English.
+            reply = local_reply(text, scene, datetime.now()) or persona.heard_only(text)
+            if turn == self.turn:
+                print(f"Theia: {reply}")
+                self.speaker.say(reply)
+        finally:
+            self.thinking = False

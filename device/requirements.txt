@@ -26,3 +26,14 @@ sounddevice==0.5.6
 # only used by setup_models.py to build the detector, not while Theia runs.
 clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
 ftfy==6.3.1
+
+# Stage C: push-to-talk speech recognition
+faster-whisper==1.2.1
+pynput==1.8.2
+# CUDA 12 libraries for faster-whisper on the GPU (PyTorch above uses CUDA 13).
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cuda-nvrtc-cu12==12.9.86
+nvidia-cudnn-cu12==9.28.1.4
+
+# Stage D: the online brain (Claude)
+anthropic==2.14.0

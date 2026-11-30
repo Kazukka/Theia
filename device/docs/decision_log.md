@@ -71,3 +71,36 @@
 | Female voices: Kokoro `af_heart` (English) and `hf_alpha` (Hindi); Piper `hfc_female` and `priyamvada`; Windows Zira | The user found the male voice unnatural. `af_heart` is Kokoro's best-rated voice. Every fallback is female too, so the voice doesn't suddenly change character. | `bf_emma` (British, slightly flatter) |
 | Voice and cache keyed by language | Stage D replies in the user's language. Warning audio files are named after the exact voice, so changing voice regenerates them instead of mixing voices. | One voice for every language |
 | One `setup_models.py` instead of separate download scripts | One command prepares everything a fresh laptop needs. | Several scripts to remember |
+
+## Stage C – Push-to-talk
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| Hold Space to talk (push-to-talk) | The microphone is only open while the user wants it to be, so Theia never answers background chatter or its own voice, and nothing is recorded otherwise. | Always listening with a wake word (privacy, false triggers, harder) |
+| pynput for the key, only while Theia's window is in front | OpenCV only reports key presses, not releases, so it can't tell how long a key is held. pynput hears every window, so we check the window title first and ignore Space typed elsewhere. | A toggle (press to start, press to stop: easy to forget it's on) |
+| faster-whisper "small" on the GPU, "base" on the CPU as fallback | "small" understands Hindi and English well. On the CPU it took 3.3 s for a 2-second sentence, too slow for a conversation, so the CPU fallback uses the smaller model. | "medium" (more accurate, too big next to YOLOE and depth on 4 GB); cloud speech-to-text |
+| CUDA 12 libraries from pip, loaded by path | PyTorch here uses CUDA 13, but faster-whisper (CTranslate2) needs CUDA 12's cuBLAS and cuDNN; the first GPU attempt failed with "cublas64_12.dll not found". NVIDIA's pip packages provide them; we add their folders to the DLL search path. | Installing the CUDA 12 toolkit system-wide |
+| Theia stops talking and chimes when you start, chimes again when you stop | The user knows exactly when Theia is listening without seeing the screen. Hazard warnings still interrupt, even while listening. | A spoken "I'm listening" (slower) |
+| Transcription on a background thread | Whisper takes a moment; the camera, detection and warnings keep running meanwhile. | Transcribing in the camera loop (freezes the video and the warnings) |
+| Whisper detects the language | The user can speak English or Hindi without switching anything. Stage D answers in that language. | A fixed language setting |
+| Offline keyword answers (what's around, who's here, the time) | Useful straight away and with no internet; they stay as the fallback when the online brain is unreachable. Matched in English and Hindi. | Waiting for Stage D for any answer |
+| The time in words, rounded to five minutes | "About twenty past nine in the evening" is how a friend says it, and keeps the no-digits rule simple. | Reading out "21:18" |
+| Audio kept in memory only | Recordings are never saved to disk. | Saving recordings for debugging |
+
+## Stage D – Conversation
+
+| Decision | Reason | Alternatives considered |
+|----------|--------|-------------------------|
+| Claude (`claude-opus-5-5`) as the online brain, with the camera photo | Agreed with the user: Theia will run as a public website demo, so it needs a strong, friendly, multilingual brain that can look at the scene. A model small enough for a 4 GB GPU would be noticeably weaker, especially in Hindi. | A local vision-language model (offline, but weaker and competes for VRAM with YOLOE, depth and Whisper) |
+| Hazard warnings never go through the brain | Warnings must be instant and predictable; an online model can be slow, unreachable or wrong. The brain is only for conversation. | Letting the model decide what is dangerous |
+| Photo + the detector's list + the time sent with each question | The photo lets Claude see details the detector doesn't know (signs, clothes, what someone is doing); the detector list adds positions and nearness in Theia's own words. | Photo only; detector list only |
+| Photo shrunk to 768 px wide, JPEG | Enough detail to read a sign or see clothes, with fewer tokens and a faster upload. | Full 1280 px (slower, costs more, little gain) |
+| Low effort, answers streamed sentence by sentence | Chat needs quick, short replies. Speaking each sentence as soon as it arrives means Theia starts talking before the whole answer is written. | Waiting for the full answer (slower to first word) |
+| Persona and rules in the system prompt, cached | One stable prompt (friend-like, short spoken replies, no distances, no safety promises, describe people by clothing never by gender or identity, English or Hindi) is the same for every question, so it is cached and cheaper. | Rules repeated in every message |
+| Conversation memory kept as text only, last eight exchanges | Theia remembers what was said ("what about the other one?"), but old photos cost a lot and say little about the present, so only the current photo is sent. | Keeping every photo (expensive); no memory |
+| Server-side refusal fallback (`fallbacks: "default"`) | If the model declines a question, the API retries it on another model in the same call instead of leaving the user with silence. If everything declines, Theia says politely that it can't help with that. | No fallback |
+| Answers in English or Hindi only | Those are the languages Theia has voices for. For any other language Claude answers in English and says so, rather than producing text the voice would read badly. | Answering in any language (unreadable for the voice) |
+| Offline fallback | Without a key or internet Theia says it can't reach its online brain and answers what it can locally (what's around, who's here, the time). Hazard warnings never depend on the internet. | Going silent |
+| A new question cancels the old answer | When the user starts talking, the remaining sentences of the previous answer are dropped. | Finishing the old answer first |
+| The API key lives in an environment variable | It is never written into the code or committed to git. | A key in config.py |
+| Photos and speech sent only when the user asks something, never saved | Privacy: nothing leaves the laptop unless the user presses the talk key. | Sending frames continuously |

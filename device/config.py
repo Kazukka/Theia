@@ -152,3 +152,23 @@ BLOCKED_SPREAD = 12
 VIEW_PROBLEM_S = 1.5
 # Seconds Theia keeps trying to reopen a camera that stopped working.
 CAMERA_RETRY_S = 10.0
+
+# ---------------- Listening (push-to-talk) ----------------
+# Hold Space in the Theia window to talk. Whisper "small" understands Hindi
+# and English well and runs on the GPU in well under a second. Without a
+# usable GPU, the smaller "base" model runs on the CPU instead.
+WHISPER_MODEL = "small"
+WHISPER_CPU_MODEL = "base"
+# Shorter presses are treated as an accidental tap; longer speech is cut off.
+MIN_SPEECH_S = 0.3
+MAX_SPEECH_S = 20.0
+
+# ---------------- Conversation (online brain) ----------------
+# Claude answers questions using the camera image. Needs ANTHROPIC_API_KEY
+# in the environment and the internet; without them Theia answers offline.
+BRAIN_MODEL = "claude-opus-5-5"
+# The photo is shrunk to this width before sending: enough detail to read a
+# sign or see clothes, fewer tokens and a faster upload.
+BRAIN_IMAGE_WIDTH = 768
+# How many earlier question-and-answer pairs Claude remembers.
+BRAIN_HISTORY_TURNS = 8

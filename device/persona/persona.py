@@ -171,7 +171,14 @@ def describe_new(items: list[tuple], rng: random.Random = random) -> str:
         return sentence.format(Thing=_capitalise(thing), thing=thing, place=PLACES[position],
                                have="have" if plural else "has", be="are" if plural else "is")
 
-    # Several: group by place, then count each kind within the place.
+    things, first_plural = _group(items)
+    there = "There are" if first_plural else "There's"
+    return rng.choice(SCENE_TEMPLATES).format(there=there, things=things)
+
+
+def _group(items: list[tuple]) -> tuple[str, bool]:
+    """Group objects by place and count each kind: ("two people ahead of you
+    and a chair on your left", True if the first thing named is plural)."""
     groups, first_plural = [], None
     for position, place in PLACES.items():
         here = [i for i in items if i[1] == position]
@@ -191,9 +198,71 @@ def describe_new(items: list[tuple], rng: random.Random = random) -> str:
             if first_plural is None:
                 first_plural = is_plural(label, count)
         groups.append(_join(parts) + " " + place)
+    return _join(groups), bool(first_plural)
 
-    there = "There are" if first_plural else "There's"
-    return rng.choice(SCENE_TEMPLATES).format(there=there, things=_join(groups))
+
+# ---------------- Answers to simple questions ----------------
+
+NOTHING_RECOGNISED = ("I can't see anything I recognise right now. "
+                      "That doesn't mean the way is clear, so please take care.")
+NOBODY_VISIBLE = "I can't see anyone right now."
+DIDNT_CATCH = "Sorry, I didn't catch that. Hold the space bar while you speak."
+
+
+def describe_scene(items: list[tuple]) -> str:
+    """Everything in view, for "what's around me?". items as in describe_new."""
+    items = [tuple(i) + (None,) * (3 - len(i)) for i in items]
+    if not items:
+        return NOTHING_RECOGNISED
+    things, _ = _group(items)
+    return f"Right now I can see {things}."
+
+
+def describe_people(items: list[tuple]) -> str:
+    """People and what they wear, for "what is she wearing?"."""
+    if not items:
+        return NOBODY_VISIBLE
+    parts = []
+    for label, position, looks in items:
+        who = noun(label) + (f" {looks}" if looks else "")
+        parts.append(f"{who} {PLACES[position]}")
+    sentence = _capitalise(_join(parts)) + "."
+    if not any(looks for _, _, looks in items):
+        sentence += " I can't make out their clothes clearly."
+    return sentence
+
+
+HOUR_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven",
+              "eight", "nine", "ten", "eleven"]
+MINUTE_WORDS = {5: "five past", 10: "ten past", 15: "quarter past", 20: "twenty past",
+                25: "twenty-five past", 30: "half past", 35: "twenty-five to",
+                40: "twenty to", 45: "quarter to", 50: "ten to", 55: "five to"}
+
+
+def time_of_day(now: datetime) -> str:
+    """The time in words, rounded to five minutes: "It's about twenty past nine in the evening." """
+    minutes = round(now.minute / 5) * 5
+    hour = now.hour + (1 if minutes > 30 else 0)
+    minutes %= 60  # 60 means the next hour, already added above
+    word = HOUR_WORDS[hour % 12]
+    clock = f"{word} o'clock" if minutes == 0 else f"{MINUTE_WORDS[minutes]} {word}"
+    part = {"morning": "in the morning", "afternoon": "in the afternoon",
+            "evening": "in the evening", "night": "at night"}[_part_of_day(hour % 24)]
+    about = "" if now.minute % 5 == 0 else "about "
+    if minutes == 0 and hour % 12 == 0:
+        return f"It's {about}{'midnight' if hour % 24 == 0 else 'midday'}."
+    return f"It's {about}{clock} {part}."
+
+
+def heard_only(text: str) -> str:
+    """Offline, for questions the keyword answers can't handle."""
+    said = text.strip().rstrip(".?!")
+    return (f"I heard you say: {said}. I'm offline, so I can only tell you what's "
+            "around you, who's here and what they're wearing, or the time.")
+
+
+BRAIN_UNREACHABLE = "I can't reach my online brain right now, so here's what I can tell you offline."
+BRAIN_DECLINED = "Sorry, that's something I can't help with."
 
 
 # ---------------- Warnings (fixed wording, no wit) ----------------

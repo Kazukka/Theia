@@ -103,6 +103,22 @@ class Speaker:
             else:
                 self.texts.put((generation, text, lang, asked))
 
+    def interrupt(self) -> None:
+        """Stop talking now and forget everything queued (e.g. the user starts speaking)."""
+        with self.lock:
+            self.generation += 1
+            _drain(self.texts)
+            _drain(self.audio)
+
+    def chime(self, rising: bool) -> None:
+        """A short two-note chime: rising = "I'm listening", falling = "got it"."""
+        rate = 24000
+        notes = (660, 880) if rising else (880, 660)
+        t = np.arange(int(rate * 0.08)) / rate
+        fade = np.minimum(1, np.minimum(t, t[::-1]) * 200)  # soft edges, no clicks
+        tone = np.concatenate([0.25 * np.sin(2 * np.pi * f * t) * fade for f in notes])
+        self.audio.put((self.generation, tone.astype(np.float32), rate, "", None))
+
     def is_idle(self) -> bool:
         return (self.texts.empty() and self.audio.empty()
                 and not self.synthesizing and not self.playing)
@@ -161,7 +177,8 @@ class Speaker:
                 self.player.play(samples, rate)
                 if asked is not None:
                     self.last_latency = time.perf_counter() - asked
-                self.last_text = text
+                if text:  # chimes have no text
+                    self.last_text = text
                 # Check every 20 ms whether a warning has replaced this speech.
                 while self.player.is_playing():
                     if generation != self.generation or self.stopping.is_set():

@@ -6,8 +6,12 @@ with a top-down panel next to the image.
 Stage B: Theia speaks. It greets the user, describes new objects once, warns
 about hazards (interrupting other speech), says when it can't see (camera
 lost, too dark, lens covered) and says goodbye on quit.
+Stage C: hold Space to talk to Theia.
+Stage D: Theia answers like a friend, using the camera image (online brain,
+with offline answers when there's no internet or API key).
 
 Controls:
+    Space     - hold to talk, release when done
     S         - save the current frame to captured_images/
     Q or ESC  - quit
     Window X  - quit
@@ -24,7 +28,10 @@ import config
 from alerts.announcer import Announcer
 from alerts.view_monitor import ViewMonitor
 from camera import Camera
-from display.topdown import GREEN, WHITE, draw_topdown, urgency_colour
+from conversation.companion import Companion
+from display.topdown import GREEN, RED, WHITE, draw_topdown, urgency_colour
+from listening.listener import Listener
+from listening.transcriber import Transcriber
 from persona import persona
 from vision.detector import Detector
 from vision.view_check import check_view
@@ -38,8 +45,9 @@ KEY_ESC = 27
 
 def print_controls() -> None:
     """Tell the user how to use the program."""
-    print(f"=== {config.APP_NAME} - Stage B: alerts and voice ===")
+    print(f"=== {config.APP_NAME} - Stage D: conversation ===")
     print("Controls:")
+    print("  Space    : hold to talk (Theia window must be in front)")
     print("  S        : save a snapshot")
     print("  Q / ESC  : quit")
     print("  Window X : quit")
@@ -83,6 +91,19 @@ def draw_caption(frame, text: str) -> None:
     while cv2.getTextSize(caption, font, 0.7, 2)[0][0] > frame.shape[1] - 40:
         caption = caption[:-4] + "..."
     cv2.putText(frame, caption, (20, height - 18), font, 0.7, WHITE, 2)
+
+
+def draw_listening(frame, listener: Listener, companion: Companion) -> None:
+    """A red "Listening" badge while the talk key is held, "Thinking" while working out a reply."""
+    if listener.recorder.recording:
+        label = "Listening..."
+    elif listener.busy or companion.thinking:
+        label = "Thinking..."
+    else:
+        return
+    x = frame.shape[1] - 260
+    cv2.rectangle(frame, (x, 15), (x + 240, 60), RED, -1)
+    cv2.putText(frame, label, (x + 15, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.9, WHITE, 2)
 
 
 def draw_scene(frame, scene: Scene) -> None:
@@ -146,6 +167,16 @@ def main() -> None:
     speaker = start_voice()
     speaker.say(persona.greeting(config.USER_NAME, datetime.now()))
 
+    print("Loading speech recognition...")
+    transcriber = Transcriber()
+    print(f"Listening with Whisper {transcriber.model_name} on {transcriber.device}")
+    companion = Companion(speaker)
+    if companion.online:
+        print(f"Conversation: online ({config.BRAIN_MODEL})")
+    else:
+        print(f"Conversation: offline answers only ({companion.offline_reason})")
+    listener = Listener(transcriber, speaker, on_start=companion.cancel)
+
     camera = None
     try:
         try:
@@ -173,6 +204,7 @@ def main() -> None:
 
         # Create the window up front so we can detect when it is closed.
         cv2.namedWindow(config.WINDOW_NAME, cv2.WINDOW_NORMAL)
+        listener.start()
 
         prev_time = time.time()
         fps = 0.0
@@ -199,6 +231,7 @@ def main() -> None:
             # --- Can we see at all? ---
             message = view.update(check_view(frame))
             if message:
+                print(f"Theia: {message}")
                 speaker.alert(message)
 
             # --- Detection and depth ---
@@ -213,10 +246,16 @@ def main() -> None:
             # --- Speech: only describe the scene while the view is usable ---
             if view.can_see:
                 for utterance in announcer.update(scene):
+                    print(f"Theia: {utterance.text}")
                     if utterance.hazard:
-                        speaker.alert(utterance.text)
-                    else:
-                        speaker.say(utterance.text)
+                        speaker.alert(utterance.text)   # hazards always get through
+                    elif not listener.busy:
+                        speaker.say(utterance.text)     # don't talk over the user
+
+            # --- The user spoke ---
+            for heard in listener.heard():
+                print(f"You said ({heard.lang}, {heard.seconds:.2f} s): {heard.text!r}")
+                companion.respond(heard.text, heard.lang, frame, scene)  # before overlays are drawn
 
             # --- Display ---
             # Keep a clean copy for saving, so snapshots don't contain overlays.
@@ -224,6 +263,7 @@ def main() -> None:
             draw_scene(frame, scene)
             draw_overlays(frame, fps, detector.device, depth is not None)
             draw_caption(frame, speaker.last_text)
+            draw_listening(frame, listener, companion)
             # Camera image on the left, top-down panel on the right.
             view_image = np.hstack([frame, draw_topdown(scene, frame.shape[0])])
             cv2.imshow(config.WINDOW_NAME, view_image)
@@ -248,6 +288,7 @@ def main() -> None:
         # Runs no matter what happened above: always clean up.
         if camera is not None:
             camera.release()
+        listener.close()
         cv2.destroyAllWindows()
         # Let any warning finish, then say goodbye and wait for it to be heard.
         speaker.wait_until_idle(timeout=8)

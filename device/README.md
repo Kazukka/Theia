@@ -26,6 +26,20 @@ python setup_models.py
 in all), builds the detector's vocabulary and generates the warning phrases.
 It takes several minutes and only needs to run once.
 
+### Online brain (optional)
+
+For full conversations Theia uses Claude, which needs an API key from
+https://console.anthropic.com. Set it once for your Windows user (it is never
+stored in this project), then open a new terminal:
+
+```cmd
+setx ANTHROPIC_API_KEY "your-key-here"
+```
+
+Without a key or internet, Theia still warns about hazards, describes what it
+sees, and answers "what's around me?", "who's here?" and "what time is it?"
+offline.
+
 ## Run
 
 ```cmd
@@ -38,6 +52,7 @@ python main.py
 
 | Key            | Action                                   |
 |----------------|------------------------------------------|
+| `Space` (hold) | Talk to Theia; release when you're done  |
 | `S`            | Save a timestamped snapshot to `captured_images/` |
 | `Q` / `ESC`    | Quit                                     |
 | Window `X`     | Quit                                     |
@@ -63,12 +78,21 @@ persona/persona.py       How Theia talks: greetings, descriptions, warnings
 alerts/announcer.py      What to say about the scene, and when
 alerts/view_monitor.py   Says when Theia can't see, and when it can again
 voice/engines.py         Kokoro, Piper and Windows voice behind one interface
-voice/speaker.py         Speech threads, hazard interruption, warning cache
+voice/speaker.py         Speech threads, hazard interruption, warning cache, chimes
+listening/recorder.py    Microphone recording while the talk key is held
+listening/transcriber.py Speech to text with faster-whisper (English, Hindi, ...)
+listening/push_to_talk.py Hold-Space detection (only while Theia's window is in front)
+listening/listener.py    Key -> recording -> text, on a background thread
+conversation/local.py    Offline answers: what's around, who's here, the time
+conversation/brain.py    Online brain: Claude sees the photo and answers as Theia
+conversation/companion.py Chooses online or offline, answers on a background thread
 setup_models.py          One-off downloads, detector build, warning generation
 world_state/state.py     Thread-safe current scene
 tests/                   Smoke tests (python -m tests.test_stage_a,
                          python -m tests.test_stage_a_plus,
-                         python -m tests.test_stage_b)
+                         python -m tests.test_stage_b,
+                         python -m tests.test_stage_c,
+                         python -m tests.test_stage_d)
 docs/decision_log.md     Design decisions and reasons
 ```
 
@@ -81,7 +105,11 @@ docs/decision_log.md     Design decisions and reasons
       interrupt, one announcement per object, camera and darkness warnings)
 - [x] **Stage B+ – Better detection and voice** (YOLOE with ~160 everyday things,
       clothing colours, natural female voice in English and Hindi)
-- [ ] Stage C – Speech recognition (push-to-talk)
-- [ ] Stage D – Conversation
+- [x] **Stage C – Speech recognition** (hold Space to talk, Whisper in English and Hindi,
+      offline answers for what's around, who's here and the time)
+- [x] **Stage D – Conversation** (friend-like answers from Claude using the camera photo,
+      English and Hindi, offline answers as a fallback)
+- [ ] Web mode – the `/live` page on the website, phone camera and microphone
+- [ ] Stage E – Voice navigation
 
 Theia never recognises or identifies people. It only says that someone is there.
