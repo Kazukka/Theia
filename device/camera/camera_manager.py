@@ -61,7 +61,12 @@ class Camera:
         Returns (success, frame). If success is False, frame is None,
         e.g. when the camera was unplugged.
         """
-        return self.cap.read()
+        success, frame = self.cap.read()
+        # Flip here, not only in the display, so detection and the
+        # left/right words use the same image the user sees.
+        if success and config.FLIP_HORIZONTAL:
+            frame = cv2.flip(frame, 1)  # 1 = flip around the vertical axis
+        return success, frame
 
     def release(self) -> None:
         """Free the camera so other programs (or a later run) can use it."""

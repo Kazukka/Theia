@@ -27,6 +27,10 @@ CAMERA_INDEX = 0
 FRAME_WIDTH = 1280
 FRAME_HEIGHT = 720
 
+# This laptop's webcam gives a mirrored image, so flip it left-right.
+# Set to False for a camera that is not mirrored.
+FLIP_HORIZONTAL = True
+
 # ---------------- Storage ----------------
 # Folder where images saved with the 'S' key are stored.
 # It is created automatically the first time an image is saved.
