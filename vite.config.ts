@@ -7,6 +7,7 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
@@ -14,5 +15,16 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    // The /demo page's Web Workers (src/lib/theia-browser/*.worker.ts) load the
+    // AI libraries with import.meta and dynamic import(), which need ES modules.
+    worker: { format: "es" },
+    resolve: {
+      // Bundling the "phonemizer" package breaks Kokoro's voice; see the shim.
+      alias: {
+        phonemizer: fileURLToPath(new URL("./src/lib/theia-browser/phonemizer-shim.ts", import.meta.url)),
+      },
+    },
   },
 });

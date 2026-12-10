@@ -41,3 +41,7 @@ captured_images/
 *.onnx
 device/models/
 device/voice_cache/
+
+# Tools for the in-browser demo
+tools/web-demo/.pylib/
+!public/models/*.onnx

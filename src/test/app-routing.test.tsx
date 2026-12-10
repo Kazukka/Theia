@@ -20,4 +20,10 @@ describe("App routing", () => {
 
     expect(router.matchRoutes("/live").at(-1)?.routeId).toBe("/live");
   });
+
+  it("matches the in-browser demo page at /demo", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/demo").at(-1)?.routeId).toBe("/demo");
+  });
 });

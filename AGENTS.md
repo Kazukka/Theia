@@ -46,3 +46,15 @@ The device/ folder is a separate Python project. Never modify, move or delete an
 - Keep "stop" interrupting playback (hazard warnings come next) and keep the offline clip playing when the connection drops, so silence is never mistaken for a clear path.
 - Keep the Start button, the hold-to-talk button and their keyboard and screen-reader support (`aria-pressed`, `role="status"`).
 - Never store the access code; never record or save camera frames or audio.
+
+## In-browser demo (/demo)
+
+`src/routes/demo.tsx` and `src/lib/theia-browser/` run Theia entirely in the visitor's browser (no server, no access code). The home page's "Try Theia live" buttons go here; /live stays for the laptop server. Visual restyling is fine, but keep this logic intact:
+
+- Wording comes from `persona.ts`, a port of `device/persona/persona.py`. Warnings and greetings play from clips in `public/voice/` (made by `tools/web-demo/make_assets.py`); a test checks every warning has a clip, so change the Python wording and rerun the script, never only one side.
+- Speak only with Theia's own voices, Piper or Kokoro (clips in `public/voice/piper/` and `public/voice/kokoro/`, or `voice.worker.ts`). Never use `speechSynthesis` or the Web Speech API.
+- Warnings interrupt other speech; descriptions that waited too long are dropped; the user holding the talk button silences everything except warnings.
+- Never state a distance in metres or promise the way is safe; describe people by clothing only.
+- Keep the Start button, the hold-to-talk button and their keyboard and screen-reader support (`aria-pressed`, `role="status"`).
+- Never record, store or upload camera frames or audio.
+- `public/models/theia-yoloe.onnx` must stay under 25 MB (the host's per-file limit); `make_assets.py` stores its weights as 16-bit for that reason.
