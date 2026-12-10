@@ -356,6 +356,7 @@ function startVoice(engine: VoiceEngine, events: DemoEvents) {
           resolve();
         } else if (reply.type === "error" && reply.id === undefined) {
           worker.removeEventListener("message", listener);
+          console.warn("Theia's voice failed to load:", reply.message);
           events.onProgress("voice", { loaded: 0, total: 0, ready: false, failed: true });
           voices.delete(engine); // try again on the next Start
           reject(new Error(reply.message));
@@ -388,6 +389,7 @@ function startEars(events: DemoEvents) {
           resolve();
         } else if (reply.type === "error" && reply.id === undefined) {
           ears?.removeEventListener("message", listener);
+          console.warn("Theia's ears failed to load:", reply.message);
           events.onProgress("ears", { loaded: 0, total: 0, ready: false, failed: true });
           reject(new Error(reply.message));
         }

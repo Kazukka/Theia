@@ -16,7 +16,9 @@
  * clips that play at once (see speaker.ts).
  */
 
-import * as ort from "onnxruntime-web/wasm";
+// The same onnxruntime-web build as vision.worker.ts (its files are the ones
+// on ORT_WASM_PATH); Piper runs on its WebAssembly backend.
+import * as ort from "onnxruntime-web/webgpu";
 import { phonemize } from "phonemizer";
 import {
   ORT_WASM_PATH,
