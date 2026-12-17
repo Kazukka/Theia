@@ -19,6 +19,7 @@ export const DEPTH_EVERY_GPU = 2; // frames
 export const DEPTH_EVERY_CPU = 4;
 
 // ---- Scene description (device/config.py) ----
+export const CAMERA_FOV_DEG = 70; // for the top view
 export const CLOSE_HEIGHT_RATIO = 0.5;
 export const DEPTH_CLOSE = 0.7;
 export const DEPTH_MIN_HEIGHT_RATIO = 0.2;

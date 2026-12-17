@@ -6,6 +6,14 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import type { VoiceEngine } from "@/lib/theia-browser/config";
 import type { DemoStatus, Part, PartProgress, TheiaBrowser } from "@/lib/theia-browser/engine";
+import { DEPTH_CLOSE } from "@/lib/theia-browser/config";
+import {
+  closenessOrGuess,
+  fanGeometry,
+  mapPoint,
+  offsetOf,
+  urgencyColour,
+} from "@/lib/theia-browser/topdown";
 import type { Scene } from "@/lib/theia-browser/scene";
 import type { DepthPicture } from "@/lib/theia-browser/vision.worker";
 
@@ -58,6 +66,7 @@ function Demo() {
   const [mirror, setMirror] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null);
   const overlay = useRef<HTMLCanvasElement | null>(null);
+  const topView = useRef<HTMLCanvasElement | null>(null);
   const engine = useRef<TheiaBrowser | null>(null);
   const lastDepth = useRef<DepthPicture | null>(null);
   const showDepthRef = useRef(showDepth);
@@ -90,6 +99,7 @@ function Demo() {
             scene,
             showDepthRef.current ? lastDepth.current : null,
           );
+          drawTopView(topView.current, scene);
           setSpeed(
             `${info.backend === "webgpu" ? "WebGPU" : "WebAssembly"} · ${Math.round(info.ms)} ms a frame`,
           );
@@ -105,6 +115,7 @@ function Demo() {
     setTalking(false);
     setMessage("Theia is stopped.");
     draw(overlay.current, video.current, { objects: [], updatedAt: 0 }, null);
+    drawTopView(topView.current, { objects: [], updatedAt: 0 });
   }
 
   function talkDown() {
@@ -281,6 +292,15 @@ function Demo() {
               <canvas ref={overlay} className="demo-overlay" aria-hidden="true" />
               {speed && <span className="demo-speed">{speed}</span>}
             </div>
+            <div className="demo-topview">
+              <canvas ref={topView} aria-hidden="true" />
+            </div>
+            <p className="demo-legend" aria-hidden="true">
+              <span className="legend-green">Green</span> seen ·{" "}
+              <span className="legend-orange">Orange</span> close ·{" "}
+              <span className="legend-red">Red</span> coming closer. The top view shows you as the
+              white dot; it is relative, not to scale.
+            </p>
             <div className="live-captions">
               <h2 className="live-captions-title">What Theia said</h2>
               {heard && <p className="live-heard">You said: “{heard}”</p>}
@@ -303,8 +323,20 @@ function Demo() {
 
 // ---------------- Drawing what Theia sees ----------------
 
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#c33";
+/** Size a canvas to its on-screen box (sharp on high-density screens) and return its context. */
+function prepare(canvas: HTMLCanvasElement) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return { ctx, width, height };
 }
 
 /** Boxes, names and nearness over the camera picture; optionally the depth map. */
@@ -315,17 +347,9 @@ function draw(
   depth: DepthPicture | null,
 ) {
   if (!canvas || !video) return;
-  const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-  }
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+  const ready = prepare(canvas);
+  if (!ready) return;
+  const { ctx, width, height } = ready;
 
   if (depth) {
     // Near = warm and bright, far = dark and cool.
@@ -345,9 +369,6 @@ function draw(
     ctx.drawImage(small, 0, 0, width, height);
   }
 
-  const close = token("--destructive");
-  const far = token("--sage");
-  const coming = token("--primary");
   ctx.font = "600 14px system-ui, sans-serif";
   ctx.textBaseline = "top";
   for (const o of scene.objects) {
@@ -357,7 +378,7 @@ function draw(
       o.box[2] * width,
       o.box[3] * height,
     ];
-    const colour = o.approaching ? coming : o.nearness === "close" ? close : far;
+    const colour = urgencyColour(o);
     ctx.lineWidth = o.nearness === "close" ? 3 : 2;
     ctx.strokeStyle = colour;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
@@ -369,7 +390,70 @@ function draw(
     const ty = y1 > 22 ? y1 - 22 : y1;
     ctx.fillStyle = colour;
     ctx.fillRect(x1, ty, tw, 22);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = "#111";
     ctx.fillText(text, x1 + 5, ty + 4);
+  }
+}
+
+/** The laptop's "Top view" panel: the user at the bottom, objects placed by side and nearness. */
+function drawTopView(canvas: HTMLCanvasElement | null, scene: Scene) {
+  if (!canvas) return;
+  const ready = prepare(canvas);
+  if (!ready) return;
+  const { ctx, width, height } = ready;
+  const { user, side, forward, halfFov } = fanGeometry(width, height);
+
+  ctx.fillStyle = "#1c1c1c";
+  ctx.fillRect(0, 0, width, height);
+
+  // The fan: edges of the camera view, and the left / ahead / right split.
+  ctx.strokeStyle = "#5a5a5a";
+  ctx.lineWidth = 1;
+  for (const offset of [-1, -1 / 3, 1 / 3, 1]) {
+    const end = mapPoint(offset, 0, width, height);
+    ctx.beginPath();
+    ctx.moveTo(user.x, user.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+  }
+  // The ring where depth starts to count as "close".
+  const close = 0.1 + (1 - DEPTH_CLOSE) * 0.9;
+  ctx.beginPath();
+  ctx.ellipse(
+    user.x,
+    user.y,
+    close * side,
+    close * forward,
+    0,
+    -Math.PI / 2 - halfFov,
+    -Math.PI / 2 + halfFov,
+  );
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(user.x, user.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textBaseline = "alphabetic";
+  ctx.font = "600 14px system-ui, sans-serif";
+  ctx.fillText("Top view", 10, 22);
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.fillStyle = "#8a8a8a";
+  ctx.fillText("relative, not to scale", 10, 38);
+
+  // Far objects first, so near ones are drawn on top.
+  ctx.font = "600 12px system-ui, sans-serif";
+  const objects = [...scene.objects].sort((a, b) => closenessOrGuess(a) - closenessOrGuess(b));
+  for (const o of objects) {
+    const p = mapPoint(offsetOf(o), closenessOrGuess(o), width, height);
+    const colour = urgencyColour(o);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    // Keep the name inside the panel near the right edge.
+    const tw = ctx.measureText(o.label).width;
+    const tx = p.x + 11 + tw > width - 4 ? p.x - 11 - tw : p.x + 11;
+    ctx.fillText(o.label, tx, p.y + 4);
   }
 }
