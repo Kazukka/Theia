@@ -382,10 +382,9 @@ function draw(
     ctx.lineWidth = o.nearness === "close" ? 3 : 2;
     ctx.strokeStyle = colour;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    // A five-step nearness meter from the depth model (relative, not a distance).
-    const steps = o.closeness === null ? 0 : Math.max(1, Math.round(o.closeness * 5));
-    const meter = o.closeness === null ? "" : ` ${"▮".repeat(steps)}${"▯".repeat(5 - steps)}`;
-    const text = `${o.label} · ${o.approaching ? "coming closer" : o.nearness === "close" ? "close" : "farther"}${meter}`;
+    // Same label as the laptop window: name and track number, side, nearness.
+    let text = `${o.label} #${o.trackId} | ${o.position} | ${o.nearness}`;
+    if (o.approaching) text += " | approaching";
     const tw = ctx.measureText(text).width + 10;
     const ty = y1 > 22 ? y1 - 22 : y1;
     ctx.fillStyle = colour;
