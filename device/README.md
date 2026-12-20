@@ -176,6 +176,7 @@ tests/                   Smoke tests (python -m tests.test_stage_a,
                          python -m tests.test_web_server <code> with the server running;
                          python -m tests.eval_conversation checks the real local brain)
 docs/decision_log.md     Design decisions and reasons
+docs/viva_summary.md     One-page summary of Stage D+ for the viva, with a demo script
 ```
 
 ## Status
