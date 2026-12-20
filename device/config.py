@@ -186,6 +186,10 @@ OLLAMA_HOST = "http://127.0.0.1:11434"
 LOCAL_MODEL = "gemma3:4b"
 LOCAL_SEND_IMAGE = True       # False = answer from the detector's list only (faster)
 LOCAL_KEEP_ALIVE = "30m"      # keep the model loaded between questions
+# How long to wait for Ollama. Loading the model the first time after the
+# laptop starts (3.4 GB from disk, split between the 4 GB graphics card and
+# the processor) took about a minute here; answers then take a few seconds.
+LOCAL_TIMEOUT_S = 300
 # Ollama's context window in tokens. Its default (2048) would silently cut
 # the style guide and examples; the whole prompt is about 3,500 tokens.
 LOCAL_CONTEXT = 8192

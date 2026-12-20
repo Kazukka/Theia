@@ -242,6 +242,8 @@ DIARY_INSTRUCTIONS = f"""You keep Theia's private diary about {config.USER_NAME}
 
 Rules:
 - Text only. Short phrases. Write numbers in words.
+- Write about them as "they", never "he", "she", "his" or "her". Start facts with a verb, without their name: "drinks filter coffee every morning".
+- Facts are lasting things about them (habits, studies, likes). Today's events, like a test they failed, go in the summary, and things still to come, like results on Friday, go in threads.
 - Keep existing facts, preferences and threads unless the conversation changes or settles them; drop a thread once it is resolved.
 - Only facts about {config.USER_NAME} that they said themselves or asked you to remember. Never descriptions of other people, never anything about anyone's looks, gender or identity.
 - If they asked you not to remember or not to talk about something, leave it out completely.

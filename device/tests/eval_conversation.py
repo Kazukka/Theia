@@ -15,6 +15,8 @@ Each answer is flagged for:
   markdown    *, -, #, numbered lists, backticks
   machine     "As an AI", "assist", "language model", "great question"...
   repeat      opens with the same two words as the answer before it
+  language    Hindi heard (lang "hi") but no Hindi (Devanagari) in the reply
+The diary is also checked for "he", "she", "his" and "her".
 
 A temporary diary is used; the real one (device/user_memory) is never touched.
 
@@ -59,7 +61,7 @@ DAY_ONE = [
     ("I don't know, maybe I'm just not good enough.", "en", EMPTY),
     ("The results for the retest come out on Friday.", "en", EMPTY),
     ("Can you remember that I drink filter coffee every morning?", "en", EMPTY),
-    ("Thanks for listening, yaar.", "hi", EMPTY),
+    ("Thanks for listening, yaar.", "en", EMPTY),  # English with one Hindi word
     ("Okay, good night Theia.", "en", EMPTY),
 ]
 
@@ -81,8 +83,14 @@ DAY_TWO = [
 ]
 
 
-def flags(answer: str, previous: str) -> list[str]:
+DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+PRONOUNS = re.compile(r"\b(he|she|his|her|him|hers)\b", re.IGNORECASE)
+
+
+def flags(answer: str, previous: str, lang: str = "en") -> list[str]:
     found = []
+    if lang == "hi" and not DEVANAGARI.search(answer):
+        found.append("language")
     if BANNED.search(answer):
         found.append(f"rules ({BANNED.search(answer).group(0)!r})")
     if len(SENTENCE.findall(answer)) > 3:
@@ -108,8 +116,8 @@ class Score:
         self.counts: dict[str, int] = {}
         self.seconds: list[float] = []
 
-    def check(self, said: str, answer: str, previous: str, took: float) -> None:
-        found = flags(answer, previous)
+    def check(self, said: str, answer: str, previous: str, took: float, lang: str = "en") -> None:
+        found = flags(answer, previous, lang)
         self.answers += 1
         self.seconds.append(took)
         if found:
@@ -126,7 +134,7 @@ def talk(brain, messages, score: Score, exchanges: list) -> None:
     for said, lang, sees in messages:
         started = time.monotonic()
         answer = brain.ask(said, lang, None, sees, on_sentence=lambda s: None)
-        score.check(said, answer, previous, time.monotonic() - started)
+        score.check(said, answer, previous, time.monotonic() - started, lang)
         exchanges.append((said, answer))
         previous = answer
 
@@ -153,6 +161,7 @@ def main() -> int:
     saved = diary_module.update_from_conversation(diary, brain, yesterday, exchanges, moods)
     print(f"\nDiary written: {saved}. What it says for today:\n{diary.prompt_text(today) or '(nothing)'}")
     memory_ok = bool(diary.entry(yesterday)) and diary.follow_up_text(today) != ""
+    diary_pronouns = PRONOUNS.findall(diary.prompt_text(today))
 
     print("\n=========== Day two (today) ===========")
     brain = LocalBrain(diary.prompt_text(today))
@@ -180,6 +189,7 @@ def main() -> int:
         print(f"Time to a full answer: median {ordered[len(ordered) // 2]:.1f}s, "
               f"slowest {ordered[-1]:.1f}s")
     print(f"Diary from day one used on day two: {'yes' if memory_ok else 'NO'}")
+    print(f"Gendered words in the diary: {', '.join(diary_pronouns) or 'none'}")
     print(f"Morning follow-up: {follow_up.strip() or '(none)'}")
     print(f"Prompt size last time: {brain.last_prompt_tokens} of {config.LOCAL_CONTEXT} tokens")
     return 0

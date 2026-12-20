@@ -37,7 +37,7 @@ class LocalBrain:
     def __init__(self, memory: str = "") -> None:
         import ollama  # imported here so the app still starts if the package is missing
 
-        self.client = ollama.Client(host=config.OLLAMA_HOST, timeout=60)
+        self.client = ollama.Client(host=config.OLLAMA_HOST, timeout=config.LOCAL_TIMEOUT_S)
         # Fail now (and fall back to offline answers) if Ollama isn't running
         # or the model hasn't been downloaded.
         try:
