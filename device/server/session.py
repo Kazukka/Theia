@@ -35,6 +35,7 @@ class Session:
         self.companion = Companion(self.speaker)
         shared.models.detector.reset_tracking()  # don't inherit the last visitor's objects
         self.pipeline = Pipeline(shared.models, self.speaker, log=print)
+        self.companion.watcher = self.pipeline.watcher   # "tell me when you see..."
         self.talking = False
         self.audio: list[np.ndarray] = []
         self.last_frame = None

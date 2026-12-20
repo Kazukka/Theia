@@ -132,6 +132,13 @@ SPEECH_SPEED = 1.0                  # 1.0 = normal; Kokoro and Piper only
 VOICE_CACHE_DIR = os.path.join(APP_DIR, "voice_cache")
 
 # ---------------- Announcements ----------------
+# Quiet by default: Theia only speaks up on its own when something could hurt
+# you (and when it can't see). False = no "I can see a chair" descriptions;
+# detection, tracking and depth keep running, and questions are answered.
+# True = also describe each new thing once, as before.
+ANNOUNCE_NEW_OBJECTS = False
+# "Tell me when you see a bus": Theia keeps looking this long, then gives up.
+WATCH_TIMEOUT_S = 600.0
 # Minimum gap between two ordinary announcements (hazards ignore this).
 ANNOUNCE_GAP_S = 2.5
 # The same kind of object ("chair") isn't announced again within this time,

@@ -72,7 +72,8 @@ def fake_brain(chunks, stop_reason="end_turn") -> Brain:
 def test_helpers() -> None:
     assert speaking_language("hi") == "hi" and speaking_language("bn") == "en"
     summary = scene_summary(ROOM)
-    assert summary == "a chair (on your left); someone in a red top (ahead of you, close)", summary
+    assert summary == ("a chair (on your left, a bit farther); "
+                       "someone in a red top (ahead of you, close)"), summary
     assert scene_summary(scene()) == "nothing recognised"
     jpeg = base64.b64decode(frame_to_jpeg_base64(FRAME))
     image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
@@ -142,6 +143,11 @@ def test_companion_offline() -> None:
         companion = Companion(speaker)
         assert not companion.online and "off" in companion.offline_reason
         companion.respond("What's around me?", "en", FRAME, ROOM)
+        # A new question cancels the old answer, so wait for this one first.
+        for _ in range(100):
+            if speaker.said:
+                break
+            time.sleep(0.01)
         companion.respond("", "en", FRAME, ROOM)
         for _ in range(100):
             if not companion.thinking and len(speaker.said) >= 2:

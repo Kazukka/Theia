@@ -6,7 +6,8 @@ behave exactly the same:
 
   1. Can we see at all? (too dark, lens covered) -> say so
   2. Depth every few frames, detection and tracking every frame
-  3. Warnings and descriptions from the announcer
+  3. Warnings (and, if switched on, descriptions) from the announcer
+  4. "Tell me when you see..." from the watcher
 
 Models are loaded once in Models and shared; a Pipeline holds the state of
 one user's view (what has been seen and said), so the web server makes a new
@@ -18,6 +19,7 @@ import numpy as np
 import config
 from alerts.announcer import Announcer
 from alerts.view_monitor import ViewMonitor
+from alerts.watcher import Watcher
 from vision.detector import Detector
 from vision.view_check import check_view
 from world_state import Scene, WorldState
@@ -46,6 +48,7 @@ class Pipeline:
         self.log = log
         self.world = WorldState()
         self.announcer = Announcer()
+        self.watcher = Watcher()   # the companion sets what to look out for
         self.view = ViewMonitor()
         self.closeness_map = None  # latest depth result, reused between depth runs
         self.frame_count = 0
@@ -76,4 +79,9 @@ class Pipeline:
                     self.speaker.alert(utterance.text)   # hazards always get through
                 elif not user_talking:
                     self.speaker.say(utterance.text)     # don't talk over the user
+            # "Tell me when you see...": said once, after any warning.
+            found = self.watcher.check(scene)
+            if found:
+                self.log(f"Theia: {found}")
+                self.speaker.say(found)
         return scene

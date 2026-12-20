@@ -18,6 +18,8 @@ Rules:
     walls and windows is never announced, only warned about.
   - The same kind of object isn't announced again within SAME_KIND_COOLDOWN_S,
     and ordinary announcements are at least ANNOUNCE_GAP_S apart.
+  - Quiet mode (config.ANNOUNCE_NEW_OBJECTS = False, the default): no new
+    object descriptions at all, only hazards.
 """
 
 import random
@@ -52,8 +54,10 @@ def hazard_text(obj: SceneObject) -> str:
 
 
 class Announcer:
-    def __init__(self, rng: random.Random | None = None) -> None:
+    def __init__(self, rng: random.Random | None = None, announce_new: bool | None = None) -> None:
         self.rng = rng or random.Random()
+        # None = use config.ANNOUNCE_NEW_OBJECTS.
+        self.announce_new = config.ANNOUNCE_NEW_OBJECTS if announce_new is None else announce_new
         self.first_seen: dict[int, float] = {}    # track_id -> first time seen
         self.last_seen: dict[int, float] = {}
         self.announced: set[int] = set()          # track_ids already spoken about
@@ -80,6 +84,8 @@ class Announcer:
             self.announced.add(hazard.track_id)  # warned about it, so no "new object" line too
             self.last_kind[hazard.label] = now
 
+        if not self.announce_new:
+            return said  # quiet mode: hazards only
         new = self._pick_new(tracked, now)
         if new and now - self.last_normal >= config.ANNOUNCE_GAP_S:
             items = [(o.label, o.position, o.appearance) for o in new]

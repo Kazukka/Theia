@@ -9,16 +9,24 @@ background thread, so the camera and the hazard warnings never wait for it.
 
 If the user starts talking again while Theia is still answering, the rest of
 the old answer is dropped (cancel()).
+
+"Tell me when you see a door" is handled here before any brain, so it works
+offline too: the watcher (alerts/watcher.py) then says it once when the door
+appears. The brain can also ask for a watch by ending its answer with
+"[watch: door]"; the tag is removed before speaking.
 """
 
 import os
+import re
 import threading
 from datetime import datetime
 
 import numpy as np
 
 import config
+from alerts.watcher import confirm
 from conversation.local import local_reply
+from conversation.words import stop_watch_request, thing_asked_about, watch_request
 from persona import persona
 from world_state import Scene
 
@@ -36,6 +44,21 @@ def load_brain():
     raise RuntimeError("BRAIN is set to 'off' in config.py")
 
 
+# "[watch: bus]" at the end of a brain answer.
+WATCH_TAG = re.compile(r"\[\s*watch\s*:\s*([^\]]*)\]", re.IGNORECASE)
+
+
+def split_watch_tag(sentence: str) -> tuple[str, str | None]:
+    """("I'll keep an eye out.", "bus") from "I'll keep an eye out. [watch: bus]".
+
+    The thing must be in Theia's vocabulary (or a synonym), otherwise it is ignored.
+    """
+    match = WATCH_TAG.search(sentence)
+    if not match:
+        return sentence, None
+    return WATCH_TAG.sub("", sentence).strip(), thing_asked_about(match.group(1))
+
+
 def speaking_language(lang: str) -> str:
     """Theia can only speak the languages it has voices for; English otherwise."""
     return lang if lang in config.VOICES else "en"
@@ -48,6 +71,7 @@ class Companion:
         self.thinking = False
         self.brain = None
         self.offline_reason = None
+        self.watcher = None    # set by whoever owns the pipeline (main.py, server)
         try:
             self.brain = load_brain()
         except Exception as error:
@@ -67,8 +91,36 @@ class Companion:
         if not text:
             self.speaker.say(persona.DIDNT_CATCH)
             return
+        if self._handle_watch(text):
+            return
         threading.Thread(target=self._answer, daemon=True,
                          args=(self.turn, text, lang, frame.copy(), scene)).start()
+
+    def _handle_watch(self, text: str) -> bool:
+        """"Tell me when you see X" / "stop looking". True if handled."""
+        if self.watcher is None:
+            return False
+        if stop_watch_request(text) and self.watcher.watching:
+            self.watcher.stop()
+            self.speaker.say("Okay, I've stopped looking.")
+            return True
+        label = watch_request(text)
+        if label is None:
+            return False
+        self.watcher.watch(label)
+        reply = confirm(label)
+        print(f"Theia: {reply} (watching for {label})")
+        self.speaker.say(reply)
+        return True
+
+    def _say_brain_sentence(self, sentence: str, lang: str) -> None:
+        """Speak one sentence from the brain, taking out a watch request."""
+        sentence, label = split_watch_tag(sentence)
+        if label and self.watcher is not None:
+            self.watcher.watch(label)
+            print(f"(watching for {label})")
+        if sentence:
+            self.speaker.say(sentence, lang)
 
     def _answer(self, turn: int, text: str, lang: str, frame, scene: Scene) -> None:
         voice_lang = speaking_language(lang)
@@ -78,7 +130,7 @@ class Companion:
                 try:
                     answer = self.brain.ask(
                         text, lang, frame, scene,
-                        on_sentence=lambda s: self.speaker.say(s, voice_lang),
+                        on_sentence=lambda s: self._say_brain_sentence(s, voice_lang),
                         still_wanted=lambda: turn == self.turn)
                     print(f"Theia: {answer}")
                     return

@@ -191,6 +191,7 @@ def main() -> None:
 
         models = Models()
         pipeline = Pipeline(models, speaker)
+        companion.watcher = pipeline.watcher   # "tell me when you see..."
 
         # Create the window up front so we can detect when it is closed.
         cv2.namedWindow(config.WINDOW_NAME, cv2.WINDOW_NORMAL)

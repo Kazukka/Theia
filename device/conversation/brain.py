@@ -46,6 +46,7 @@ Rules you always follow:
 - Never recognise or name people from their faces.
 - Separate, instant hazard warnings are handled by another part of you. Don't repeat them unless asked.
 - You can't give directions or routes yet. If asked, say that's coming soon.
+- If they ask you to tell them when something appears ("let me know when you see a bus"), say you'll keep looking, then end your reply with the tag [watch: thing], e.g. [watch: bus]. The tag isn't spoken. Use it only for that.
 
 Language: reply in the language the user spoke, if it is English or Hindi (write Hindi in Devanagari). For any other language, reply in English and mention briefly that you can only speak English and Hindi for now."""
 
@@ -65,13 +66,13 @@ def frame_to_jpeg_base64(frame: np.ndarray) -> str:
 
 
 def scene_summary(scene: Scene) -> str:
-    """The detector's view in plain words, e.g. "a chair (on your left, close)"."""
+    """The detector's view in plain words, e.g. "a chair (on your left, a bit farther)"."""
     parts = []
     for o in scene.objects:
         if o.label in BACKGROUND:
             continue
         thing = persona.noun(o.label) + (f" {o.appearance}" if o.appearance else "")
-        state = persona.PLACES[o.position] + (", close" if o.nearness == "close" else "")
+        state = f"{persona.PLACES[o.position]}, {o.nearness}"
         if o.approaching:
             state += ", coming closer"
         parts.append(f"{thing} ({state})")
