@@ -353,6 +353,10 @@ def test_mood_parsing() -> None:
     assert mood_from_words("you're useless") == "angry"
     assert mood_from_words("aaj bahut khush hoon") == "happy"
     assert mood_from_words("what's around me?") == "unknown"
+    assert mood_from_words("follow me") == "unknown"        # whole words only
+    assert mood_from_words("I won't go there") == "unknown"
+    assert mood_from_words("I passed my exam!") == "happy"
+    assert mood_from_words("मैं बहुत उदास हूँ") == "sad"
 
 
 def test_local_mood_reuses_the_conversation() -> None:
