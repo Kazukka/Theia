@@ -69,6 +69,13 @@ export const VOICE_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
 export const VOICE_NAME = "af_heart"; // the desktop app's English voice
 export const EARS_MODEL_GPU = "onnx-community/whisper-base.en";
 export const EARS_MODEL_CPU = "onnx-community/whisper-tiny.en";
+// The conversation brain: Gemma 3 (1B), the small sibling of the laptop's
+// Gemma 3 (4B). About 1 GB, downloaded once; WebGPU with 16-bit maths only.
+// Pinned to the April 2025 export: later ones use operators that this
+// onnxruntime-web build (1.22, inside transformers.js 3.8.1) can't run.
+export const BRAIN_MODEL = "onnx-community/gemma-3-1b-it-ONNX-GQA";
+export const BRAIN_REVISION = "e05326d9bfe91af70fcef3a82154a8047d851926";
+export const BRAIN_MAX_TOKENS = 120; // short spoken answers
 export const CLIPS_URL = "/voice/"; // + "piper/" or "kokoro/"
 
 // onnxruntime-web's WebAssembly files, from the CDN copy transformers.js

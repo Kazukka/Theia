@@ -42,6 +42,11 @@ const PARTS: { part: Part; name: string; what: string }[] = [
   { part: "eyes", name: "Eyes", what: "spotting 160 kinds of things, and how near they are" },
   { part: "voice", name: "Voice", what: "Theia's own voice" },
   { part: "ears", name: "Ears", what: "understanding you when you hold the talk button" },
+  {
+    part: "brain",
+    name: "Brain",
+    what: "talking with you like a friend (needs WebGPU: Chrome or Edge on a computer)",
+  },
 ];
 
 const EMPTY: PartProgress = { loaded: 0, total: 0, ready: false };
@@ -56,6 +61,7 @@ function Demo() {
     eyes: EMPTY,
     voice: EMPTY,
     ears: EMPTY,
+    brain: EMPTY,
   });
   const [captions, setCaptions] = useState<string[]>([]);
   const [heard, setHeard] = useState("");
@@ -64,6 +70,16 @@ function Demo() {
   const [showDepth, setShowDepth] = useState(false);
   const [speed, setSpeed] = useState("");
   const [mirror, setMirror] = useState(false);
+  const [mood, setMood] = useState<"listening" | "thinking" | null>(null);
+  // What the laptop window shows on the picture: last sentence, mood, speed.
+  const hud = useRef<Hud>({
+    caption: "",
+    mood: null,
+    backend: "",
+    depthOn: false,
+    fps: 0,
+    lastAt: 0,
+  });
   const video = useRef<HTMLVideoElement | null>(null);
   const overlay = useRef<HTMLCanvasElement | null>(null);
   const topView = useRef<HTMLCanvasElement | null>(null);
@@ -77,6 +93,7 @@ function Demo() {
   async function start() {
     setCaptions([]);
     setHeard("");
+    hud.current = { caption: "", mood: null, backend: "", depthOn: false, fps: 0, lastAt: 0 };
     if (!engine.current) {
       // Loaded on demand: the AI libraries only download when someone presses Start.
       const { TheiaBrowser } = await import("@/lib/theia-browser/engine");
@@ -87,17 +104,37 @@ function Demo() {
           if (next !== "live") setTalking(false);
         },
         onProgress: (part, p) => setProgress((all) => ({ ...all, [part]: p })),
-        onCaption: (text) => setCaptions((all) => [text, ...all].slice(0, 8)),
+        onCaption: (text) => {
+          hud.current.caption = text;
+          setCaptions((all) => [text, ...all].slice(0, 8));
+        },
         onHeard: (text) => setHeard(text || "(nothing I could make out)"),
         onEarsReady: setEarsReady,
+        onMood: (next) => {
+          hud.current.mood = next;
+          setMood(next);
+        },
         onScene: (scene, depth, info) => {
-          if (depth) lastDepth.current = depth;
+          if (depth) {
+            lastDepth.current = depth;
+            hud.current.depthOn = true;
+          }
           setMirror(info.mirror);
+          const now = performance.now();
+          const h = hud.current;
+          if (h.lastAt) {
+            // Smoothed, so the number doesn't flicker (as on the laptop).
+            const fps = 1000 / Math.max(1, now - h.lastAt);
+            h.fps = h.fps ? h.fps * 0.9 + fps * 0.1 : fps;
+          }
+          h.lastAt = now;
+          h.backend = info.backend;
           draw(
             overlay.current,
             video.current,
             scene,
             showDepthRef.current ? lastDepth.current : null,
+            h,
           );
           drawTopView(topView.current, scene);
           setSpeed(
@@ -114,7 +151,8 @@ function Demo() {
     setStatus("idle");
     setTalking(false);
     setMessage("Theia is stopped.");
-    draw(overlay.current, video.current, { objects: [], updatedAt: 0 }, null);
+    setMood(null);
+    draw(overlay.current, video.current, { objects: [], updatedAt: 0 }, null, null);
     drawTopView(topView.current, { objects: [], updatedAt: 0 });
   }
 
@@ -147,18 +185,17 @@ function Demo() {
       </header>
 
       <section className="section live-section" aria-labelledby="demo-title">
-        <div className="page-width live-layout">
-          <div>
+        <div className="page-width demo-layout">
+          <div className="demo-intro">
             <span className="eyebrow">Live demo · runs on your device</span>
             <h1 id="demo-title" className="live-title">
               Try Theia.
             </h1>
             <p className="section-intro">
               Point your camera around. Theia tells you what she notices, where it is, and warns you
-              when something is close or coming towards you. Hold the talk button to ask her what's
-              ahead, where the door is, or who's around.
+              when something is close or coming towards you. Hold the talk button and talk to her
+              like a friend: say hi, ask how she is, ask what's ahead or where the door is.
             </p>
-
             <div
               className={`live-status live-status-${status === "loading" ? "connecting" : status}`}
               role="status"
@@ -166,121 +203,9 @@ function Demo() {
             >
               <Radio aria-hidden="true" /> <span>{message}</span>
             </div>
-
-            {status !== "idle" && (
-              <ul className="demo-parts" aria-label="Loading Theia">
-                {PARTS.map(({ part, name, what }) => {
-                  const p = progress[part];
-                  const percent = p.ready
-                    ? 100
-                    : p.total
-                      ? Math.round((p.loaded / p.total) * 100)
-                      : 0;
-                  return (
-                    <li key={part}>
-                      <div className="demo-part-head">
-                        <strong>{name}</strong>
-                        <span>
-                          {p.failed ? (
-                            "couldn't load"
-                          ) : p.ready ? (
-                            <>
-                              <Check aria-hidden="true" /> ready
-                            </>
-                          ) : p.total ? (
-                            `${(p.loaded / 1e6).toFixed(0)} of ${(p.total / 1e6).toFixed(0)} MB`
-                          ) : (
-                            "waiting…"
-                          )}
-                        </span>
-                      </div>
-                      <Progress value={percent} aria-label={`${name}: ${percent}%`} />
-                      <span className="demo-part-what">{what}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {!running && (
-              <div className="live-form">
-                <Button size="lg" className="live-start" onClick={() => void start()}>
-                  <Power aria-hidden="true" /> Start Theia
-                </Button>
-                <label className="demo-toggle">
-                  <Switch
-                    checked={voice === "kokoro"}
-                    onCheckedChange={(on) => setVoice(on ? "kokoro" : "piper")}
-                  />
-                  Most natural voice (slower: a few seconds per sentence; for powerful computers)
-                </label>
-                <p className="quiet-note">
-                  Everything runs inside your browser: nothing is recorded, saved or sent anywhere.
-                  The first visit downloads about 150 to 200 MB of models (best on Wi-Fi); after
-                  that Theia starts in seconds. On a phone, the back camera is used. Works best in
-                  Chrome or Edge.
-                </p>
-              </div>
-            )}
-
-            {running && (
-              <div className="live-controls">
-                <button
-                  type="button"
-                  className={`live-talk ${talking ? "is-talking" : ""}`}
-                  aria-pressed={talking}
-                  aria-describedby="demo-talk-help"
-                  disabled={status !== "live" || !earsReady}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    talkDown();
-                  }}
-                  onPointerUp={talkUp}
-                  onPointerCancel={talkUp}
-                  onKeyDown={(e) => {
-                    if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-                      e.preventDefault();
-                      talkDown();
-                    }
-                  }}
-                  onKeyUp={(e) => {
-                    if (e.key === " " || e.key === "Enter") {
-                      e.preventDefault();
-                      talkUp();
-                    }
-                  }}
-                  onContextMenu={(e) => e.preventDefault()}
-                >
-                  <Mic aria-hidden="true" />
-                  {talking
-                    ? "Listening… release when done"
-                    : earsReady
-                      ? "Hold to talk"
-                      : "Getting my ears ready…"}
-                </button>
-                <p id="demo-talk-help" className="quiet-note">
-                  Press and hold this button (or hold Space or Enter on it) while you speak, then
-                  let go. Try “What’s around me?”, “Is the way clear?”, “Where is the door?” or
-                  “What is that person wearing?”
-                </p>
-                <label className="demo-toggle">
-                  <Switch checked={showDepth} onCheckedChange={setShowDepth} />
-                  Show how near things are (depth view)
-                </label>
-                <Button variant="outline" onClick={stop}>
-                  <Power aria-hidden="true" /> Stop Theia
-                </Button>
-              </div>
-            )}
-
-            <p className="quiet-note demo-alt">
-              Theia is a student project and can miss things: never rely on it instead of a cane, a
-              guide dog or a person. Want the full version that runs on the project laptop?{" "}
-              <Link to="/live">Connect to it here</Link>.
-            </p>
           </div>
 
-          <div className="live-view">
+          <div className="demo-window">
             <div className="demo-stage">
               <video
                 ref={video}
@@ -290,17 +215,141 @@ function Demo() {
                 aria-label="Your camera, as Theia sees it"
               />
               <canvas ref={overlay} className="demo-overlay" aria-hidden="true" />
-              {speed && <span className="demo-speed">{speed}</span>}
             </div>
             <div className="demo-topview">
               <canvas ref={topView} aria-hidden="true" />
             </div>
-            <p className="demo-legend" aria-hidden="true">
-              <span className="legend-green">Green</span> seen ·{" "}
-              <span className="legend-orange">Orange</span> close ·{" "}
-              <span className="legend-red">Red</span> coming closer. The top view shows you as the
-              white dot; it is relative, not to scale.
-            </p>
+          </div>
+          <p className="demo-legend" aria-hidden="true">
+            <span className="legend-green">Green</span> seen ·{" "}
+            <span className="legend-orange">Orange</span> close ·{" "}
+            <span className="legend-red">Red</span> coming closer. The top view shows you as the
+            white dot; it is relative, not to scale.
+            {speed && <> · {speed}</>}
+          </p>
+
+          <div className="demo-columns">
+            <div>
+              {status !== "idle" && (
+                <ul className="demo-parts" aria-label="Loading Theia">
+                  {PARTS.map(({ part, name, what }) => {
+                    const p = progress[part];
+                    const percent = p.ready
+                      ? 100
+                      : p.total
+                        ? Math.round((p.loaded / p.total) * 100)
+                        : 0;
+                    return (
+                      <li key={part}>
+                        <div className="demo-part-head">
+                          <strong>{name}</strong>
+                          <span>
+                            {p.failed ? (
+                              part === "brain" ? (
+                                "not on this device: simple answers instead"
+                              ) : (
+                                "couldn't load"
+                              )
+                            ) : p.ready ? (
+                              <>
+                                <Check aria-hidden="true" /> ready
+                              </>
+                            ) : p.total ? (
+                              `${(p.loaded / 1e6).toFixed(0)} of ${(p.total / 1e6).toFixed(0)} MB`
+                            ) : (
+                              "waiting…"
+                            )}
+                          </span>
+                        </div>
+                        <Progress value={percent} aria-label={`${name}: ${percent}%`} />
+                        <span className="demo-part-what">{what}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {!running && (
+                <div className="live-form">
+                  <Button size="lg" className="live-start" onClick={() => void start()}>
+                    <Power aria-hidden="true" /> Start Theia
+                  </Button>
+                  <label className="demo-toggle">
+                    <Switch
+                      checked={voice === "kokoro"}
+                      onCheckedChange={(on) => setVoice(on ? "kokoro" : "piper")}
+                    />
+                    Most natural voice (slower: a few seconds per sentence; for powerful computers)
+                  </label>
+                  <p className="quiet-note">
+                    Everything runs inside your browser: nothing is recorded, saved or sent
+                    anywhere. The first visit downloads about 200 MB of models, plus about 1 GB for
+                    her conversation brain on computers with WebGPU (best on Wi-Fi); after that
+                    Theia starts in seconds. On a phone, the back camera is used. Works best in
+                    Chrome or Edge.
+                  </p>
+                </div>
+              )}
+
+              {running && (
+                <div className="live-controls">
+                  <button
+                    type="button"
+                    className={`live-talk ${talking ? "is-talking" : ""}`}
+                    aria-pressed={talking}
+                    aria-describedby="demo-talk-help"
+                    disabled={status !== "live" || !earsReady}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      talkDown();
+                    }}
+                    onPointerUp={talkUp}
+                    onPointerCancel={talkUp}
+                    onKeyDown={(e) => {
+                      if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+                        e.preventDefault();
+                        talkDown();
+                      }
+                    }}
+                    onKeyUp={(e) => {
+                      if (e.key === " " || e.key === "Enter") {
+                        e.preventDefault();
+                        talkUp();
+                      }
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    <Mic aria-hidden="true" />
+                    {talking
+                      ? "Listening… release when done"
+                      : mood === "thinking"
+                        ? "Thinking…"
+                        : earsReady
+                          ? "Hold to talk"
+                          : "Getting my ears ready…"}
+                  </button>
+                  <p id="demo-talk-help" className="quiet-note">
+                    Press and hold this button (or hold Space or Enter on it) while you speak, then
+                    let go. Try “Hi Theia, how are you?”, “What’s around me?”, “Is the way clear?”,
+                    “Where is the door?” or “Tell me a joke.”
+                  </p>
+                  <label className="demo-toggle">
+                    <Switch checked={showDepth} onCheckedChange={setShowDepth} />
+                    Show how near things are (depth view)
+                  </label>
+                  <Button variant="outline" onClick={stop}>
+                    <Power aria-hidden="true" /> Stop Theia
+                  </Button>
+                </div>
+              )}
+
+              <p className="quiet-note demo-alt">
+                Theia is a student project and can miss things: never rely on it instead of a cane,
+                a guide dog or a person. Want the full version that runs on the project laptop?{" "}
+                <Link to="/live">Connect to it here</Link>.
+              </p>
+            </div>
+
             <div className="live-captions">
               <h2 className="live-captions-title">What Theia said</h2>
               {heard && <p className="live-heard">You said: “{heard}”</p>}
@@ -339,17 +388,35 @@ function prepare(canvas: HTMLCanvasElement) {
   return { ctx, width, height };
 }
 
-/** Boxes, names and nearness over the camera picture; optionally the depth map. */
+interface Hud {
+  caption: string;
+  mood: "listening" | "thinking" | null;
+  backend: string;
+  depthOn: boolean;
+  fps: number;
+  lastAt: number;
+}
+
+/**
+ * The laptop window (device/main.py) over the camera picture: a box and a
+ * label for every object, the name / detection / depth / FPS corner, the
+ * "Listening..." or "Thinking..." badge, and the last sentence along the
+ * bottom. Optionally the depth map underneath.
+ */
 function draw(
   canvas: HTMLCanvasElement | null,
   video: HTMLVideoElement | null,
   scene: Scene,
   depth: DepthPicture | null,
+  hud: Hud | null,
 ) {
   if (!canvas || !video) return;
   const ready = prepare(canvas);
   if (!ready) return;
   const { ctx, width, height } = ready;
+  // The laptop's sizes are for a window about 1100 pixels wide; scale them.
+  const k = Math.max(0.5, Math.min(1, width / 1100));
+  const px = (size: number) => Math.round(size * k);
 
   if (depth) {
     // Near = warm and bright, far = dark and cool.
@@ -369,8 +436,10 @@ function draw(
     ctx.drawImage(small, 0, 0, width, height);
   }
 
-  ctx.font = "600 14px system-ui, sans-serif";
-  ctx.textBaseline = "top";
+  // Boxes: red = approaching, orange = close, green = other. The label is
+  // drawn in the box's colour just above it, kept inside the frame.
+  ctx.font = `600 ${px(17)}px system-ui, sans-serif`;
+  ctx.textBaseline = "alphabetic";
   for (const o of scene.objects) {
     const [x1, y1, x2, y2] = [
       o.box[0] * width,
@@ -379,18 +448,51 @@ function draw(
       o.box[3] * height,
     ];
     const colour = urgencyColour(o);
-    ctx.lineWidth = o.nearness === "close" ? 3 : 2;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = colour;
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    // Same label as the laptop window: name and track number, side, nearness.
     let text = `${o.label} #${o.trackId} | ${o.position} | ${o.nearness}`;
     if (o.approaching) text += " | approaching";
-    const tw = ctx.measureText(text).width + 10;
-    const ty = y1 > 22 ? y1 - 22 : y1;
+    const tw = ctx.measureText(text).width;
+    const x = Math.max(0, Math.min(x1, width - tw - 5));
     ctx.fillStyle = colour;
-    ctx.fillRect(x1, ty, tw, 22);
-    ctx.fillStyle = "#111";
-    ctx.fillText(text, x1 + 5, ty + 4);
+    ctx.fillText(text, x, Math.max(px(20), y1 - 8));
+  }
+  if (!hud) return;
+
+  // Top-left corner: name, where detection runs, depth, frames a second.
+  ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.fillRect(0, 0, px(245), px(165));
+  ctx.fillStyle = "#fff";
+  ctx.font = `700 ${px(32)}px system-ui, sans-serif`;
+  ctx.fillText("Theia", px(20), px(42));
+  ctx.fillStyle = "#00ff00";
+  ctx.font = `600 ${px(22)}px system-ui, sans-serif`;
+  ctx.fillText(`Detection: ${hud.backend === "webgpu" ? "WEBGPU" : "WASM"}`, px(20), px(82));
+  ctx.fillText(`Depth: ${hud.depthOn ? "on" : "off"}`, px(20), px(117));
+  ctx.fillText(`FPS: ${hud.fps.toFixed(1)}`, px(20), px(152));
+
+  // Top-right: listening / thinking.
+  if (hud.mood) {
+    const label = hud.mood === "listening" ? "Listening..." : "Thinking...";
+    ctx.fillStyle = "#ff0000";
+    ctx.fillRect(width - px(260), px(15), px(240), px(45));
+    ctx.fillStyle = "#fff";
+    ctx.font = `600 ${px(24)}px system-ui, sans-serif`;
+    ctx.fillText(label, width - px(245), px(48));
+  }
+
+  // Bottom: what Theia last said, shortened to fit.
+  if (hud.caption) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.fillRect(0, height - px(50), width, px(50));
+    ctx.fillStyle = "#fff";
+    ctx.font = `600 ${px(19)}px system-ui, sans-serif`;
+    let caption = `Theia: ${hud.caption}`;
+    while (caption.length > 10 && ctx.measureText(caption).width > width - px(40)) {
+      caption = caption.slice(0, -4) + "...";
+    }
+    ctx.fillText(caption, px(20), height - px(18));
   }
 }
 

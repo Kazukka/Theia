@@ -17,6 +17,12 @@ export interface Reply {
   text: string;
   /** Keep looking for this and say when it shows up ("find the door"). */
   watchFor?: string;
+  /**
+   * Small talk, or a question the keywords don't cover: the language model
+   * (brain.worker.ts) answers instead when it's loaded. Questions about the
+   * scene, the way ahead and the time keep these exact answers.
+   */
+  chat?: boolean;
 }
 
 // Words people use for things in the vocabulary.
@@ -212,6 +218,7 @@ export function answer(
   if (has(text, ASK_BYE)) return { text: persona.WEB_GOODBYE };
   if (has(text, ASK_THANKS))
     return {
+      chat: true,
       text: pick([
         "Any time.",
         "You're welcome. I'm right here.",
@@ -221,6 +228,7 @@ export function answer(
     };
   if (has(text, ASK_HOW_ARE_YOU))
     return {
+      chat: true,
       text: pick([
         "I'm good, thanks for asking. Eyes wide open.",
         "Doing well, and ready when you are.",
@@ -229,13 +237,15 @@ export function answer(
     };
   if (has(text, ASK_WHO_ARE_YOU))
     return {
+      chat: true,
       text: "I'm Theia, your visual companion. I look through your camera, tell you what I notice, and warn you when something's close. Right now I'm running entirely in your browser.",
     };
   if (has(text, ASK_ABILITIES))
     return {
+      chat: true,
       text: "Point your camera around and I'll tell you what I notice. You can ask me what's around you, what's ahead, how close something is, where the door is, who's here and what they're wearing, or the time. If something comes towards you, I'll warn you straight away.",
     };
-  if (has(text, ASK_JOKE)) return { text: pick(JOKES) };
+  if (has(text, ASK_JOKE)) return { chat: true, text: pick(JOKES) };
   if (has(text, ASK_TIME)) return { text: persona.timeOfDay(now) };
 
   const thing = thingAskedAbout(text, labels);
@@ -315,6 +325,7 @@ export function answer(
 
   if (has(text, ASK_HELLO, true))
     return {
+      chat: true,
       text: pick([
         "Hi! I'm here. Want me to tell you what's around?",
         "Hello! What would you like to know?",
@@ -324,6 +335,7 @@ export function answer(
 
   const said = question.trim().replace(/[.?!]+$/, "");
   return {
+    chat: true,
     text: `I heard: ${said}. I'm the simple version of Theia that runs in your browser, so I can tell you what's around you, what's ahead, how close things are, where something is, who's here, or the time.`,
   };
 }

@@ -1,8 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { ArrowDown, ArrowRight, AudioLines, Camera, Radio, Check, CircleCheck, DoorClosed, Eye, Footprints, Heart, MapPin, MessageCircle, Play, ScanEye, ShieldCheck, Smile, Sparkles, Users, Zap, AppWindow } from "lucide-react";
+import { ArrowDown, ArrowRight, AudioLines, Camera, Radio, Check, CircleCheck, DoorClosed, Eye, Footprints, Heart, MapPin, MessageCircle, ScanEye, ShieldCheck, Smile, Sparkles, Users, Zap, AppWindow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ConceptDemo } from "@/components/concept-demo";
 import { developmentPhases } from "@/lib/theia-demo";
 import walkingArt from "@/assets/theia-walk.png";
 
@@ -38,12 +36,6 @@ function Brand({ footer = false }: { footer?: boolean }) {
 }
 
 function Index() {
-  const [demoOpen, setDemoOpen] = useState(false);
-  const demoTrigger = useRef<HTMLButtonElement | null>(null);
-  function openDemo(event: React.MouseEvent<HTMLButtonElement>) {
-    demoTrigger.current = event.currentTarget;
-    setDemoOpen(true);
-  }
   return (
     <div id="top">
       <a className="skip-link" href="#story">Skip to content</a>
@@ -74,7 +66,7 @@ function Index() {
         </div>
       </div></section>
 
-      <section className="section meet-section" id="meet"><div className="page-width meet-layout"><div><span className="eyebrow">Meet Theia</span><h2>Not just an answer.<br />A little company.</h2><p className="section-intro">The idea is a companion that speaks up when something matters, without waiting for a question. And when you want to talk, it talks with you—not at you.</p><p className="section-intro">A useful detail. A quiet cue. A friendly voice in your earphones, leaving you in charge.</p><span className="quiet-note">This is the experience we’re working towards, not a working feature yet.</span></div><div className="quote-layout"><span className="quote-mark" aria-hidden="true">“</span><blockquote>Hey! Someone’s in front of you. They appear to be smiling.</blockquote><span className="quiet-note">An example of what Theia might say.</span></div></div></section>
+      <section className="section meet-section" id="meet"><div className="page-width meet-layout"><div><span className="eyebrow">Meet Theia</span><h2>Not just an answer.<br />A little company.</h2><p className="section-intro">The idea is a companion that speaks up when something matters, without waiting for a question. And when you want to talk, it talks with you—not at you.</p><p className="section-intro">A useful detail. A quiet cue. A friendly voice in your earphones, leaving you in charge.</p><span className="quiet-note">Try it on the live demo: hold the talk button and say hi.</span></div><div className="quote-layout"><span className="quote-mark" aria-hidden="true">“</span><blockquote>Hey! Someone’s in front of you. They appear to be smiling.</blockquote><span className="quiet-note">An example of what Theia might say.</span></div></div></section>
 
       <section className="section" id="how-it-works"><div className="page-width"><div className="center-heading"><span className="eyebrow">From a glimpse to a gentle cue</span><h2>How the idea fits together.</h2><p className="section-intro center-heading">One view of the world. Two ways to help: quick alerts when needed, and conversation when you want it.</p></div>
         <div className="flow" role="img" aria-label="Planned pipeline: camera to vision models to world state. World state branches into fast safety alerts and conversational AI. Both lead to voice in your earphones.">
@@ -90,10 +82,9 @@ function Index() {
 
       <section className="section principles-section" id="principles"><div className="page-width principles-layout"><div><span className="eyebrow">What matters most</span><h2>Helpful. Respectful.<br />Honest.</h2><p className="section-intro">Trust isn’t an extra feature. It’s the starting point.</p><ShieldCheck size={43} strokeWidth={1.1} aria-hidden="true" /></div><div>{principles.map(({ title, text }) => <div className="principle" key={title}><Check aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div></div>)}</div></div></section>
 
-      <section className="section" id="roadmap"><div className="page-width"><span className="eyebrow">One thoughtful step at a time</span><h2>A small beginning. A longer journey.</h2><p className="section-intro">Theia is an early-development, third-year engineering mini project. Here’s what’s done, and what’s still to come.</p><ol className="roadmap">{developmentPhases.map((phase, i) => <li className={phase.status === "done" ? "completed" : ""} key={phase.name}><span className="roadmap-dot" aria-hidden="true" /><span className="phase-number">Phase {i + 1}</span><h3>{phase.name}</h3><span className="phase-status">{phase.status === "done" ? "✓ Done" : "Planned"}</span></li>)}</ol><p className="quiet-note">No promised dates. Just learning, testing, and building carefully.</p><div className="closing-note"><h3>Every little detail starts with an idea.</h3><p>Try the real thing with your camera, or watch a short scripted concept of where Theia is heading.</p><div className="hero-actions"><Button asChild><Link to="/demo"><Radio aria-hidden="true" /> Try Theia live</Link></Button><Button variant="outline" onClick={openDemo}><Play aria-hidden="true" /> Scripted concept (not live)</Button></div></div></div></section>
+      <section className="section" id="roadmap"><div className="page-width"><span className="eyebrow">One thoughtful step at a time</span><h2>A small beginning. A longer journey.</h2><p className="section-intro">Theia is an early-development, third-year engineering mini project. Here’s what’s done, and what’s still to come.</p><ol className="roadmap">{developmentPhases.map((phase, i) => <li className={phase.status === "done" ? "completed" : ""} key={phase.name}><span className="roadmap-dot" aria-hidden="true" /><span className="phase-number">Phase {i + 1}</span><h3>{phase.name}</h3><span className="phase-status">{phase.status === "done" ? "✓ Done" : "Planned"}</span></li>)}</ol><p className="quiet-note">No promised dates. Just learning, testing, and building carefully.</p><div className="closing-note"><h3>Every little detail starts with an idea.</h3><p>Try the real thing with your camera: Theia looks, warns and talks with you, live in your browser.</p><div className="hero-actions"><Button asChild><Link to="/demo"><Radio aria-hidden="true" /> Try Theia live</Link></Button></div></div></div></section>
 
       <footer className="site-footer"><div className="page-width footer-inner"><Brand footer /><div className="footer-credit"><p>Imagined &amp; made by <strong>Ankit.</strong></p><p>A third-year engineering mini project · Still growing.</p></div></div></footer>
-      <ConceptDemo open={demoOpen} onOpenChange={setDemoOpen} onCloseFocus={() => demoTrigger.current?.focus()} />
     </div>
   );
 }

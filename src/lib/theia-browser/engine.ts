@@ -5,6 +5,7 @@
  *   camera -> vision.worker (detector + depth) -> World (tracking, nearness,
  *   approaching) -> Announcer (hazards first, new things once) -> Speaker
  *   hold to talk -> Microphone -> ears.worker (Whisper) -> answers -> Speaker
+ *                   small talk and open questions -> brain.worker (Gemma 3 1B) -> Speaker
  *
  * Nothing is recorded, stored or uploaded: frames and speech live only as
  * long as it takes to look at or listen to them.
@@ -12,6 +13,8 @@
 
 import { Announcer, ViewMonitor } from "./announcer";
 import { answer } from "./answers";
+import { allowed, clean, contextMessage, HISTORY_TURNS, type Turn } from "./brain";
+import type { BrainReply, BrainRequest } from "./brain.worker";
 import { MIN_FRAME_GAP_MS, MIN_SPEECH_S, MIC_RATE, type VoiceEngine } from "./config";
 import type { EarsReply, EarsRequest } from "./ears.worker";
 import { Microphone } from "./microphone";
@@ -22,7 +25,7 @@ import type { DepthPicture, VisionReply, VisionRequest } from "./vision.worker";
 import type { VoiceReply, VoiceRequest } from "./voice.worker";
 
 export type DemoStatus = "idle" | "loading" | "live" | "error";
-export type Part = "eyes" | "voice" | "ears";
+export type Part = "eyes" | "voice" | "ears" | "brain";
 export interface PartProgress {
   loaded: number;
   total: number;
@@ -36,6 +39,8 @@ export interface DemoEvents {
   onCaption: (text: string) => void;
   onHeard: (text: string) => void;
   onEarsReady: (ready: boolean) => void;
+  /** "listening" while the talk button is held, "thinking" while working out a reply. */
+  onMood: (mood: "listening" | "thinking" | null) => void;
   onScene: (
     scene: Scene,
     depth: DepthPicture | null,
@@ -50,6 +55,8 @@ const voices = new Map<VoiceEngine, { worker: Worker; ready: Promise<void> }>();
 let ears: Worker | null = null;
 let visionReady: Promise<{ backend: string; labels: string[] }> | null = null;
 let earsReady: Promise<void> | null = null;
+let brain: Worker | null = null;
+let brainReady: Promise<void> | null = null;
 
 const WATCH_FOR_S = 90; // "find the door" keeps looking this long
 
@@ -67,6 +74,9 @@ export class TheiaBrowser {
   private backend = "";
   private labels: string[] = [];
   private earsOk = false;
+  private brainOk = false;
+  private history: Turn[] = [];
+  private asking = 0; // id of the question the brain is answering, 0 = none
   private talking = false;
   private nextHeardId = 1;
   private watchFor: { label: string; until: number } | null = null;
@@ -137,12 +147,21 @@ export class TheiaBrowser {
     if (!this.running) return;
 
     // The ears load after the eyes, so the camera starts sooner.
+    // Then the brain, the biggest download: until it's ready, small talk
+    // gets the keyword answers.
     startEars(this.events)
       .then(() => {
         this.earsOk = Boolean(this.mic);
         this.events.onEarsReady(this.earsOk);
       })
-      .catch(() => this.events.onEarsReady(false));
+      .catch(() => this.events.onEarsReady(false))
+      .finally(() => {
+        if (!this.running) return;
+        startBrain(this.events).then(
+          () => (this.brainOk = true),
+          () => (this.brainOk = false),
+        );
+      });
 
     this.events.onStatus(
       "live",
@@ -171,6 +190,9 @@ export class TheiaBrowser {
     this.audio = null;
     this.talking = false;
     this.watchFor = null;
+    this.interruptBrain();
+    this.history = [];
+    this.events.onMood(null);
   }
 
   startTalking(): void {
@@ -178,35 +200,103 @@ export class TheiaBrowser {
     this.talking = true;
     // The user wants to talk: stop the current answer (warnings still come through).
     this.speaker?.stop();
+    this.interruptBrain();
     this.mic.start();
+    this.events.onMood("listening");
   }
 
   stopTalking(): void {
     if (!this.talking || !this.mic) return;
     this.talking = false;
     const samples = this.mic.stop();
+    this.events.onMood(null);
     if (samples.length / MIC_RATE < MIN_SPEECH_S) return; // an accidental tap
     if (!this.earsOk || !ears) {
       this.speaker?.say("Give me a moment, I'm still getting my ears ready.");
       return;
     }
+    this.events.onMood("thinking");
     const id = this.nextHeardId++;
     const listener = (event: MessageEvent<EarsReply>) => {
       const reply = event.data;
       if (!("id" in reply) || reply.id !== id) return;
       ears?.removeEventListener("message", listener);
-      if (!this.running) return;
+      if (!this.running || this.talking) return;
       const text = reply.type === "heard" ? reply.text : "";
       this.events.onHeard(text);
       const scene = this.world.snapshot();
-      const { text: said, watchFor } = answer(text, scene, new Date(), this.labels);
-      this.watchFor = watchFor
-        ? { label: watchFor, until: performance.now() / 1000 + WATCH_FOR_S }
+      const now = new Date();
+      const response = answer(text, scene, now, this.labels);
+      this.watchFor = response.watchFor
+        ? { label: response.watchFor, until: performance.now() / 1000 + WATCH_FOR_S }
         : null;
-      this.speaker?.say(said);
+      if (response.chat && this.brainOk && brain) {
+        this.askBrain(contextMessage(text, scene, now), response.text);
+        return;
+      }
+      this.events.onMood(null);
+      this.speaker?.say(response.text);
+      this.remember(contextMessage(text, scene, now), response.text);
     };
     ears.addEventListener("message", listener);
     ears.postMessage({ type: "hear", id, samples } satisfies EarsRequest, [samples.buffer]);
+  }
+
+  // ---------------- Conversation ----------------
+
+  /**
+   * Ask the language model, speaking each sentence as it arrives. Sentences
+   * that break Theia's rules are dropped; if nothing usable comes back (or
+   * the brain fails), the keyword answer is said instead.
+   */
+  private askBrain(message: string, fallback: string): void {
+    if (!brain) return;
+    const id = this.nextHeardId++;
+    this.asking = id;
+    let spoken = "";
+    const listener = (event: MessageEvent<BrainReply>) => {
+      const reply = event.data;
+      if (!("id" in reply) || reply.id !== id) return;
+      // Dropped: the user started talking again, or pressed Stop.
+      const wanted = this.running && this.asking === id;
+      if (reply.type === "sentence") {
+        const sentence = clean(reply.text);
+        if (!wanted || !sentence || !allowed(sentence)) return;
+        if (!spoken) this.events.onMood(null);
+        spoken += (spoken ? " " : "") + sentence;
+        this.speaker?.say(sentence);
+        return;
+      }
+      brain?.removeEventListener("message", listener);
+      if (reply.type === "error")
+        console.warn("Theia's brain failed on a question:", reply.message);
+      if (!wanted) return;
+      this.asking = 0;
+      this.events.onMood(null);
+      if (!spoken) {
+        spoken = fallback;
+        this.speaker?.say(fallback);
+      }
+      this.remember(message, spoken);
+    };
+    brain.addEventListener("message", listener);
+    brain.postMessage({
+      type: "ask",
+      id,
+      messages: [...this.history, { role: "user", content: message }],
+    } satisfies BrainRequest);
+  }
+
+  private interruptBrain(): void {
+    if (!this.asking) return;
+    this.asking = 0;
+    brain?.postMessage({ type: "stop" } satisfies BrainRequest);
+  }
+
+  /** Text-only memory of the last few exchanges, like the laptop's brain. */
+  private remember(question: string, said: string): void {
+    this.history.push({ role: "user", content: question }, { role: "assistant", content: said });
+    this.history = this.history.slice(-2 * HISTORY_TURNS);
   }
 
   // ---------------- The camera loop ----------------
@@ -403,4 +493,35 @@ function startEars(events: DemoEvents) {
     () => undefined,
   );
   return earsReady!;
+}
+
+function startBrain(events: DemoEvents) {
+  if (!brain) {
+    brain = new Worker(new URL("./brain.worker.ts", import.meta.url), { type: "module" });
+    brainReady = new Promise((resolve, reject) => {
+      const listener = (event: MessageEvent<BrainReply>) => {
+        const reply = event.data;
+        if (reply.type === "progress") events.onProgress("brain", { ...reply, ready: false });
+        else if (reply.type === "ready") {
+          brain?.removeEventListener("message", listener);
+          events.onProgress("brain", { loaded: 1, total: 1, ready: true });
+          resolve();
+        } else if (reply.type === "error" && reply.id === undefined) {
+          brain?.removeEventListener("message", listener);
+          console.warn("Theia's brain failed to load:", reply.message);
+          events.onProgress("brain", { loaded: 0, total: 0, ready: false, failed: true });
+          brain?.terminate();
+          brain = null;
+          reject(new Error(reply.message));
+        }
+      };
+      brain!.addEventListener("message", listener);
+    });
+    brain.postMessage({ type: "load" } satisfies BrainRequest);
+  }
+  void brainReady!.then(
+    () => events.onProgress("brain", { loaded: 1, total: 1, ready: true }),
+    () => undefined,
+  );
+  return brainReady!;
 }
