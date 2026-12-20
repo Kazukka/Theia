@@ -26,6 +26,7 @@ import numpy as np
 import config
 from conversation.brain import SENTENCE_END, frame_to_jpeg_base64, scene_summary
 from conversation.examples import example_turns
+from conversation.mood import MOOD_REQUEST, parse_mood
 from conversation.style_guide import context_message, system_prompt
 from world_state import Scene
 
@@ -69,7 +70,7 @@ class LocalBrain:
         now = datetime.now().strftime("%A %d %B, %H:%M")
         context = context_message(text, lang, now, scene_summary(scene))
         message = {"role": "user", "content": context}
-        if config.LOCAL_SEND_IMAGE:
+        if config.LOCAL_SEND_IMAGE and frame is not None:
             message["images"] = [frame_to_jpeg_base64(frame)]
 
         answer, pending = "", ""
@@ -103,3 +104,32 @@ class LocalBrain:
                          {"role": "assistant", "content": answer}]
         self.history = self.history[-2 * config.BRAIN_HISTORY_TURNS:]
         return answer
+
+    def guess_mood(self) -> str:
+        """The user's mood from their last message (never spoken).
+
+        Asked as one more message in the same conversation, so Ollama reuses
+        the guide, examples and history it has already read: only a few new
+        tokens, and the next question doesn't have to re-read anything.
+        """
+        if not self.history:
+            return "unknown"
+        messages = ([{"role": "system", "content": self.system}] + example_turns()
+                    + list(self.history) + [{"role": "user", "content": MOOD_REQUEST}])
+        response = self.client.chat(model=config.LOCAL_MODEL, messages=messages, format="json",
+                                    options={"num_predict": 20, "temperature": 0,
+                                             "num_ctx": config.LOCAL_CONTEXT},
+                                    keep_alive=config.LOCAL_KEEP_ALIVE)
+        return parse_mood(response.message.content)
+
+    def json_task(self, instructions: str, content: str, max_tokens: int = 600) -> str:
+        """A one-off job that answers in JSON (used by the diary). Returns the raw text."""
+        response = self.client.chat(
+            model=config.LOCAL_MODEL,
+            messages=[{"role": "system", "content": instructions},
+                      {"role": "user", "content": content}],
+            format="json",
+            options={"num_predict": max_tokens, "temperature": 0.2,
+                     "num_ctx": config.LOCAL_CONTEXT},  # same window: no model reload
+            keep_alive=config.LOCAL_KEEP_ALIVE)
+        return response.message.content

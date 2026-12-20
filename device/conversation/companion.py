@@ -10,6 +10,10 @@ background thread, so the camera and the hazard warnings never wait for it.
 If the user starts talking again while Theia is still answering, the rest of
 the old answer is dropped (cancel()).
 
+After each answer Theia quietly guesses the user's mood (conversation/mood.py)
+on another thread, so the spoken answer is never delayed. The latest guess is
+kept in self.mood, and today's guesses in self.moods, for the diary.
+
 "Tell me when you see a door" is handled here before any brain, so it works
 offline too: the watcher (alerts/watcher.py) then says it once when the door
 appears. The brain can also ask for a watch by ending its answer with
@@ -26,6 +30,7 @@ import numpy as np
 import config
 from alerts.watcher import confirm
 from conversation.local import local_reply
+from conversation.mood import mood_from_words
 from conversation.words import stop_watch_request, thing_asked_about, watch_request
 from persona import persona
 from world_state import Scene
@@ -72,6 +77,8 @@ class Companion:
         self.brain = None
         self.offline_reason = None
         self.watcher = None    # set by whoever owns the pipeline (main.py, server)
+        self.mood = "unknown"  # latest guess of the user's mood, never spoken
+        self.moods: list[str] = []  # today's guesses (without "unknown"), for the diary
         try:
             self.brain = load_brain()
         except Exception as error:
@@ -95,6 +102,21 @@ class Companion:
             return
         threading.Thread(target=self._answer, daemon=True,
                          args=(self.turn, text, lang, frame.copy(), scene)).start()
+
+    def _guess_mood(self, text: str) -> None:
+        """Ask the brain for the mood after the answer; keywords if that fails."""
+        try:
+            mood = self.brain.guess_mood()
+        except Exception as error:
+            print(f"Mood guess failed ({type(error).__name__}); using keywords.")
+            mood = mood_from_words(text)
+        self._note_mood(mood)
+
+    def _note_mood(self, mood: str) -> None:
+        self.mood = mood
+        if mood != "unknown":
+            self.moods.append(mood)
+            print(f"(mood: {mood})")
 
     def _handle_watch(self, text: str) -> bool:
         """"Tell me when you see X" / "stop looking". True if handled."""
@@ -133,6 +155,9 @@ class Companion:
                         on_sentence=lambda s: self._say_brain_sentence(s, voice_lang),
                         still_wanted=lambda: turn == self.turn)
                     print(f"Theia: {answer}")
+                    if turn == self.turn:  # not cut short by a new question
+                        threading.Thread(target=self._guess_mood, args=(text,),
+                                         daemon=True).start()
                     return
                 except Exception as error:
                     print(f"Online brain unavailable ({type(error).__name__}: {error}); "
@@ -141,6 +166,7 @@ class Companion:
                         self.speaker.say(persona.BRAIN_UNREACHABLE)
             # Offline: simple answers in English.
             reply = local_reply(text, scene, datetime.now()) or persona.heard_only(text)
+            self._note_mood(mood_from_words(text))
             if turn == self.turn:
                 print(f"Theia: {reply}")
                 self.speaker.say(reply)

@@ -9,6 +9,8 @@ Phase 2, how Theia talks:
   - every example reply follows the wording rules, in at most three sentences
   - both brains send the same style guide and examples; num_ctx is set
   - the whole prompt stays within the token budget (printed)
+Phase 3, the user's mood:
+  - guessed after the answer, never spoken, never delaying the answer
 
 No models, camera or microphone needed.
 
@@ -18,6 +20,7 @@ Run from the device folder:
 
 import random
 import re
+import time
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -31,6 +34,7 @@ from conversation.brain import Brain
 from conversation.brain_local import LocalBrain
 from conversation.companion import Companion, split_watch_tag
 from conversation.local import local_reply
+from conversation.mood import MOOD_REQUEST, mood_from_words, parse_mood
 from conversation.words import stop_watch_request, thing_asked_about, watch_request
 from tests.test_stage_b import BANNED, obj, scene
 
@@ -262,6 +266,8 @@ class FakeOllama:
 
     def chat(self, **request):
         self.calls.append(request)
+        if request.get("format") == "json":
+            return SimpleNamespace(message=SimpleNamespace(content='{"mood": "tired"}'))
         if not request.get("stream"):
             return SimpleNamespace(message=SimpleNamespace(content="Hi."))
         return iter([SimpleNamespace(done=False, prompt_eval_count=None,
@@ -334,13 +340,91 @@ def test_prompt_budget() -> None:
     assert tokens <= TOKEN_BUDGET, tokens
 
 
+# ---------------- The user's mood ----------------
+
+def test_mood_parsing() -> None:
+    assert parse_mood('{"mood": "sad"}') == "sad"
+    assert parse_mood('Sure! {"mood": "Happy"} ') == "happy"
+    assert parse_mood('{"mood": "melancholy"}') == "unknown"
+    assert parse_mood("no json here") == "unknown"
+    assert parse_mood("") == "unknown"
+    assert mood_from_words("ugh I'm so tired today") == "tired"
+    assert mood_from_words("I feel really low") == "sad"
+    assert mood_from_words("you're useless") == "angry"
+    assert mood_from_words("aaj bahut khush hoon") == "happy"
+    assert mood_from_words("what's around me?") == "unknown"
+
+
+def test_local_mood_reuses_the_conversation() -> None:
+    fake = FakeOllama()
+    b = local_brain(fake)
+    b.ask("ugh, long day", "en", FRAME, scene(), lambda s: None)
+    assert b.guess_mood() == "tired"
+    request = fake.calls[-1]
+    assert request["format"] == "json"
+    assert request["messages"][-1] == {"role": "user", "content": MOOD_REQUEST}
+    # Same start as the answer (guide, examples, history), so Ollama reuses it.
+    assert request["messages"][:-1] == [{"role": "system", "content": b.system}] \
+        + examples.example_turns() + b.history
+    assert request["options"]["num_ctx"] == config.LOCAL_CONTEXT
+
+
+class SlowMoodBrain:
+    """Answers at once; takes a while to guess the mood."""
+
+    def __init__(self) -> None:
+        self.mood_started_after_answer = None
+
+    def ask(self, text, lang, frame, scene, on_sentence, still_wanted=lambda: True):
+        on_sentence("Long day, huh?")
+        on_sentence("Sit down for a bit.")
+        self.answered_at = time.monotonic()
+        return "Long day, huh? Sit down for a bit."
+
+    def guess_mood(self):
+        self.mood_started_after_answer = time.monotonic() >= self.answered_at
+        time.sleep(0.5)
+        return "tired"
+
+
+def test_mood_never_delays_or_speaks() -> None:
+    speaker = FakeSpeaker()
+    companion = Companion(speaker)
+    companion.brain = SlowMoodBrain()
+    started = time.monotonic()
+    companion.respond("ugh, long day", "en", FRAME, scene())
+    while companion.thinking or len(speaker.said) < 2:
+        time.sleep(0.01)
+    assert time.monotonic() - started < 0.4, "the answer waited for the mood"
+    assert speaker.said == ["Long day, huh?", "Sit down for a bit."]
+    for _ in range(200):
+        if companion.mood != "unknown":
+            break
+        time.sleep(0.01)
+    assert companion.mood == "tired" and companion.moods == ["tired"]
+    assert companion.brain.mood_started_after_answer
+    assert speaker.said == ["Long day, huh?", "Sit down for a bit."]  # never spoken
+
+    # Offline: keywords.
+    companion, speaker, _ = offline_companion()
+    companion.respond("I feel so low today", "en", FRAME, scene())
+    for _ in range(200):
+        if speaker.said:
+            break
+        time.sleep(0.01)
+    assert companion.mood == "sad"
+    assert not any("sad" in s for s in speaker.said)
+
+
 if __name__ == "__main__":
     for test in (test_quiet_is_the_default, test_busy_room_is_quiet, test_hazards_still_instant,
                  test_descriptions_can_be_switched_back_on, test_watch_words, test_watch_fires_once,
                  test_watch_gives_up, test_companion_sets_watch, test_brain_watch_tag,
                  test_local_answers, test_local_answers_follow_the_rules,
                  test_examples_follow_the_rules, test_examples_turns,
-                 test_both_brains_share_guide_and_examples, test_prompt_budget):
+                 test_both_brains_share_guide_and_examples, test_prompt_budget,
+                 test_mood_parsing, test_local_mood_reuses_the_conversation,
+                 test_mood_never_delays_or_speaks):
         test()
         print(f"PASS {test.__name__}")
     print("Stage D+ smoke test passed.")

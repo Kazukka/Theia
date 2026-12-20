@@ -1,0 +1,56 @@
+"""
+mood.py - A quiet guess of how the user is feeling.
+
+After each answer, Theia guesses the user's mood from their words: one of
+MOODS. It is never said out loud. The latest guesses are kept for the diary
+(memory/diary.py), so tomorrow Theia can ask "yesterday seemed rough, how
+are you today?".
+
+With a brain, the brain makes the guess (a tiny JSON answer, after the
+spoken answer is finished, so it never delays it). Offline, simple keywords.
+"""
+
+import json
+import re
+
+MOODS = ("happy", "okay", "tired", "stressed", "sad", "angry", "unknown")
+
+# For the brain: what to answer, in one line.
+MOOD_REQUEST = ('(Not for speaking. From the user\'s own words in their last message only, '
+                'guess how they feel. Reply with JSON only, like {"mood": "okay"}. '
+                'The mood is one of: ' + ", ".join(MOODS) + '. Use "unknown" if their words '
+                "don't show it.)")
+
+# Offline: words that usually show a mood (English, Hinglish, Hindi).
+MOOD_WORDS = {
+    "sad": ("sad", "low", "down", "upset", "lonely", "cry", "miss ", "depressed", "hopeless",
+            "dukhi", "udaas", "दुखी", "उदास", "रोना"),
+    "angry": ("angry", "furious", "hate", "useless", "stupid", "annoyed", "irritated", "pissed",
+              "gussa", "गुस्सा"),
+    "stressed": ("stress", "anxious", "worried", "nervous", "scared", "panic", "tension",
+                 "pareshan", "परेशान", "टेंशन", "डर"),
+    "tired": ("tired", "exhausted", "sleepy", "worn out", "drained", "thak", "थक", "नींद"),
+    "happy": ("happy", "great", "awesome", "amazing", "excited", "yay", "love it", "passed",
+              "got the", "won", "brilliant", "khush", "खुश", "बढ़िया", "मज़ा"),
+}
+
+
+def mood_from_words(text: str) -> str:
+    """Offline guess from keywords. The first matching mood wins (sad before happy)."""
+    t = text.lower()
+    for mood, words in MOOD_WORDS.items():
+        if any(word in t for word in words):
+            return mood
+    return "unknown"
+
+
+def parse_mood(raw: str) -> str:
+    """The mood from a brain's JSON answer; "unknown" if it is missing or odd."""
+    match = re.search(r"\{.*\}", raw or "", re.DOTALL)
+    if not match:
+        return "unknown"
+    try:
+        mood = str(json.loads(match.group(0)).get("mood", "")).strip().lower()
+    except (ValueError, AttributeError):
+        return "unknown"
+    return mood if mood in MOODS else "unknown"

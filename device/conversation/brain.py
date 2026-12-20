@@ -25,6 +25,7 @@ import numpy as np
 
 import config
 from conversation.examples import example_turns
+from conversation.mood import MOOD_REQUEST, parse_mood
 from conversation.style_guide import context_message, system_prompt
 from persona import persona
 from vision.vocabulary import BACKGROUND
@@ -83,11 +84,11 @@ class Brain:
         """
         now = datetime.now().strftime("%A %d %B, %H:%M")
         context = context_message(text, lang, now, scene_summary(scene))
-        message = {"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                         "data": frame_to_jpeg_base64(frame)}},
-            {"type": "text", "text": context},
-        ]}
+        content = [{"type": "text", "text": context}]
+        if frame is not None:  # no photo for the morning follow-up
+            content.insert(0, {"type": "image", "source": {
+                "type": "base64", "media_type": "image/jpeg", "data": frame_to_jpeg_base64(frame)}})
+        message = {"role": "user", "content": content}
 
         answer, pending = "", ""
         with self.client.beta.messages.stream(
@@ -123,3 +124,32 @@ class Brain:
                          {"role": "assistant", "content": answer}]
         self.history = self.history[-2 * config.BRAIN_HISTORY_TURNS:]
         return answer
+
+    def _small_request(self, system, messages: list[dict], max_tokens: int) -> str:
+        """A short, non-streamed request; returns the text ("" if declined)."""
+        response = self.client.beta.messages.create(
+            model=config.BRAIN_MODEL,
+            max_tokens=max_tokens,
+            output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            system=system,
+            messages=messages,
+        )
+        if response.stop_reason == "refusal":
+            return ""
+        return "".join(block.text for block in response.content if block.type == "text")
+
+    def guess_mood(self) -> str:
+        """The user's mood from their last message (never spoken). Same
+        conversation as the answer, so the cached prompt is reused."""
+        if not self.history:
+            return "unknown"
+        system = [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}]
+        messages = example_turns() + list(self.history) + [{"role": "user", "content": MOOD_REQUEST}]
+        return parse_mood(self._small_request(system, messages, max_tokens=1024))
+
+    def json_task(self, instructions: str, content: str, max_tokens: int = 4096) -> str:
+        """A one-off job that answers in JSON (used by the diary). Returns the raw text."""
+        return self._small_request(instructions, [{"role": "user", "content": content}],
+                                   max_tokens=max_tokens)
