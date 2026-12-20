@@ -93,7 +93,7 @@ def scene(*objects) -> Scene:
 
 
 def test_announcer_once_and_cooldowns() -> None:
-    a = Announcer(random.Random(0))
+    a = Announcer(random.Random(0), announce_new=True)
     chair = obj(1)
     assert a.update(scene(chair), now=0.0) == []            # not confirmed yet
     said = a.update(scene(chair), now=1.0)
@@ -109,7 +109,7 @@ def test_announcer_once_and_cooldowns() -> None:
     assert len(said) == 1 and "someone" in said[0].text.lower(), said
 
     # Announcements are at least ANNOUNCE_GAP_S apart.
-    b = Announcer(random.Random(0))
+    b = Announcer(random.Random(0), announce_new=True)
     b.update(scene(obj(10)), now=0.0)
     assert b.update(scene(obj(10)), now=1.0)                 # chair announced at t=1
     p = obj(11, label="person", position="ahead")

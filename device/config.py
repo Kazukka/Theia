@@ -132,6 +132,13 @@ SPEECH_SPEED = 1.0                  # 1.0 = normal; Kokoro and Piper only
 VOICE_CACHE_DIR = os.path.join(APP_DIR, "voice_cache")
 
 # ---------------- Announcements ----------------
+# Quiet by default: Theia only speaks up on its own when something could hurt
+# you (and when it can't see). False = no "I can see a chair" descriptions;
+# detection, tracking and depth keep running, and questions are answered.
+# True = also describe each new thing once, as before.
+ANNOUNCE_NEW_OBJECTS = False
+# "Tell me when you see a bus": Theia keeps looking this long, then gives up.
+WATCH_TIMEOUT_S = 600.0
 # Minimum gap between two ordinary announcements (hazards ignore this).
 ANNOUNCE_GAP_S = 2.5
 # The same kind of object ("chair") isn't announced again within this time,
@@ -179,6 +186,9 @@ OLLAMA_HOST = "http://127.0.0.1:11434"
 LOCAL_MODEL = "gemma3:4b"
 LOCAL_SEND_IMAGE = True       # False = answer from the detector's list only (faster)
 LOCAL_KEEP_ALIVE = "30m"      # keep the model loaded between questions
+# Ollama's context window in tokens. Its default (2048) would silently cut
+# the style guide and examples; the whole prompt is about 3,500 tokens.
+LOCAL_CONTEXT = 8192
 
 # Claude brain.
 BRAIN_MODEL = "claude-opus-5-5"
@@ -187,6 +197,22 @@ BRAIN_MODEL = "claude-opus-5-5"
 BRAIN_IMAGE_WIDTH = 768
 # How many earlier question-and-answer pairs Claude remembers.
 BRAIN_HISTORY_TURNS = 8
+
+# ---------------- Memory (the diary) ----------------
+# Theia remembers the user from day to day: facts they share, how they like
+# it to behave, and one short entry per day (mood, a summary, things to
+# follow up). Plain text in a JSON file on this laptop, never photos or
+# audio, never committed to git. False = remember nothing.
+# Never used in web/server mode: website visitors are not the user.
+REMEMBER = True
+MEMORY_DIR = os.path.join(APP_DIR, "user_memory")
+DIARY_PATH = os.path.join(MEMORY_DIR, "diary.json")
+DIARY_DAYS_KEPT = 30            # older days are deleted
+DIARY_DAYS_IN_PROMPT = 7        # days the brain is reminded of
+DIARY_MAX_ITEMS = 30            # facts or preferences kept at most
+DIARY_WRITE_EVERY = 8           # exchanges between diary updates
+DIARY_WRITE_TIMEOUT_S = 20.0    # quitting never waits longer than this
+FOLLOW_UP_DAYS = 3              # the morning follow-up looks this far back
 
 # ---------------- Web server (the website's /live page) ----------------
 # Start with: set THEIA_ACCESS_CODE=... then python -m server

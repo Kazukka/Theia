@@ -41,6 +41,8 @@ captured_images/
 *.onnx
 device/models/
 device/voice_cache/
+# Theia's diary about the user: private, never committed
+device/user_memory/
 
 # Tools for the in-browser demo
 tools/web-demo/.pylib/

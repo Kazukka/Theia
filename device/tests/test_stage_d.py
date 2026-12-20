@@ -25,6 +25,7 @@ import numpy as np
 import config
 from conversation.brain import Brain, frame_to_jpeg_base64, scene_summary
 from conversation.companion import Companion, speaking_language
+from conversation.style_guide import system_prompt
 from persona import persona
 from tests.test_stage_b import obj, scene
 
@@ -65,6 +66,7 @@ class FakeClient:
 def fake_brain(chunks, stop_reason="end_turn") -> Brain:
     b = Brain.__new__(Brain)  # skip __init__: no real client needed
     b.client = FakeClient(chunks, stop_reason)
+    b.system = system_prompt()
     b.history = []
     return b
 
@@ -72,7 +74,8 @@ def fake_brain(chunks, stop_reason="end_turn") -> Brain:
 def test_helpers() -> None:
     assert speaking_language("hi") == "hi" and speaking_language("bn") == "en"
     summary = scene_summary(ROOM)
-    assert summary == "a chair (on your left); someone in a red top (ahead of you, close)", summary
+    assert summary == ("a chair (on your left, a bit farther); "
+                       "someone in a red top (ahead of you, close)"), summary
     assert scene_summary(scene()) == "nothing recognised"
     jpeg = base64.b64decode(frame_to_jpeg_base64(FRAME))
     image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
@@ -139,9 +142,14 @@ def test_companion_offline() -> None:
     config.BRAIN = "off"
     try:
         speaker = RecordingSpeaker()
-        companion = Companion(speaker)
+        companion = Companion(speaker, remember=False)
         assert not companion.online and "off" in companion.offline_reason
         companion.respond("What's around me?", "en", FRAME, ROOM)
+        # A new question cancels the old answer, so wait for this one first.
+        for _ in range(100):
+            if speaker.said:
+                break
+            time.sleep(0.01)
         companion.respond("", "en", FRAME, ROOM)
         for _ in range(100):
             if not companion.thinking and len(speaker.said) >= 2:
@@ -159,7 +167,7 @@ def test_claude_needs_key() -> None:
     brain_setting = config.BRAIN
     config.BRAIN = "claude"
     try:
-        companion = Companion(RecordingSpeaker())
+        companion = Companion(RecordingSpeaker(), remember=False)
         assert not companion.online and "ANTHROPIC_API_KEY" in companion.offline_reason
     finally:
         config.BRAIN = brain_setting
