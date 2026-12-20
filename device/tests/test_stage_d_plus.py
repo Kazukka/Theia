@@ -664,6 +664,37 @@ def test_morning_follow_up() -> None:
     Diary().forget_all()
 
 
+def test_both_brains_get_the_same_memory() -> None:
+    d = fresh_diary()
+    d.update(date.today() - timedelta(days=1), "tired", "A long day at college.", [],
+             ["studies engineering"], ["talk less in the mornings"])
+    expected = style_guide.system_prompt(d.prompt_text(date.today()))
+    assert "What you remember about" in expected and "studies engineering" in expected
+
+    # The companion hands the diary to whichever brain it loads.
+    from conversation import companion as companion_module
+    given = []
+    real = companion_module.load_brain
+    companion_module.load_brain = lambda memory="": given.append(memory) or FakeBrain()
+    try:
+        Companion(FakeSpeaker(), remember=True)
+        Companion(FakeSpeaker(), remember=False)
+    finally:
+        companion_module.load_brain = real
+    assert given == [d.prompt_text(date.today()), ""]
+
+    # Both real brains build the same system prompt from it (no network needed).
+    import ollama
+    real_client = ollama.Client
+    ollama.Client = lambda **kwargs: SimpleNamespace(show=lambda model: None)  # Ollama "running"
+    os.environ.setdefault("ANTHROPIC_API_KEY", "test-key-not-used")
+    try:
+        assert LocalBrain(given[0]).system == Brain(given[0]).system == expected
+    finally:
+        ollama.Client = real_client
+    Diary().forget_all()
+
+
 def test_no_memory_in_server_mode() -> None:
     d = fresh_diary()
     d.add_fact("likes filter coffee")
@@ -695,7 +726,7 @@ if __name__ == "__main__":
                  test_broken_diary_is_kept_aside, test_follow_up_only_when_worth_it,
                  test_memory_words, test_memory_voice_commands, test_diary_written_by_the_brain,
                  test_quitting_never_hangs, test_morning_follow_up,
-                 test_no_memory_in_server_mode):
+                 test_both_brains_get_the_same_memory, test_no_memory_in_server_mode):
         test()
         print(f"PASS {test.__name__}")
     print("Stage D+ smoke test passed.")

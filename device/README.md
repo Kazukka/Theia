@@ -4,8 +4,7 @@ Theia is a third-year engineering mini project: an AI visual companion for blind
 and visually impaired people. It is planned to use a camera to understand the
 surroundings and describe them to the user out loud.
 
-This repository is built in stages. Phase 1 (camera) and Stage A (object
-detection) are done.
+This repository is built in stages; see Status at the end for what is done.
 
 This folder (`device/`) is the Python device app. The repository root holds the
 Theia website, which is synced with Lovable. Run every command below from inside
@@ -41,6 +40,27 @@ answers "what's around me?", "who's here?" and "what time is it?".
 Optional: `BRAIN = "claude"` in `config.py` uses Claude instead (smarter, but
 paid; needs an API key from https://console.anthropic.com set with
 `setx ANTHROPIC_API_KEY "your-key-here"`, never stored in this project).
+With Claude, the camera photo, your words **and what Theia remembers about
+you (the diary below)** are sent to Anthropic with each question.
+
+### Memory: what Theia remembers about you
+
+On the desktop, Theia keeps a short diary in `user_memory/diary.json` so it can
+pick up where you left off ("Yesterday sounded hard. How are you today?"):
+
+- things you tell it about yourself, and how you like it to behave ("talk less
+  in the mornings");
+- one entry per day: your overall mood, a sentence or two about the day, and
+  things worth following up. Only the last 30 days are kept.
+
+It is plain text you can open and read: never photos, never audio. It stays on
+this laptop and is never committed to git. With the local brain nothing leaves
+the computer; with `BRAIN = "claude"` the diary is sent to Anthropic as part of
+each question. Web mode (the `/live` page) never reads or writes the diary.
+
+Say "what do you remember about me?", "remember that I take the bus at nine",
+"forget yesterday", or "forget everything" (Theia asks you to confirm).
+`REMEMBER = False` in `config.py` switches memory off.
 
 ## Run
 
@@ -99,6 +119,11 @@ the camera models at the same time, so run one or the other.
 | `Q` / `ESC`    | Quit                                     |
 | Window `X`     | Quit                                     |
 
+Things to say while holding Space: "what's around me?", "who's here?", "what
+time is it?", "tell me when you see a bus" ("stop looking" cancels), "what do
+you remember about me?", "forget everything". Theia stays quiet unless asked,
+except for hazard warnings, which always come first.
+
 If the camera won't open, check *Windows Settings → Privacy & security → Camera*,
 or set `CAMERA_INDEX = 1` in `config.py`.
 
@@ -125,10 +150,16 @@ listening/recorder.py    Microphone recording while the talk key is held
 listening/transcriber.py Speech to text with faster-whisper (English, Hindi, ...)
 listening/push_to_talk.py Hold-Space detection (only while Theia's window is in front)
 listening/listener.py    Key -> recording -> text, on a background thread
-conversation/local.py    Offline answers: what's around, who's here, the time
-conversation/brain.py    Theia's persona prompt, shared helpers, and the Claude brain
+conversation/local.py    Offline answers: what's around, who's here, the time, where's the door
+conversation/words.py    Synonyms and phrases: "tell me when you see...", memory commands
+conversation/style_guide.py How Theia talks: the system prompt shared by both brains
+conversation/examples.py ~30 example conversations shown to both brains before each chat
+conversation/mood.py     A quiet guess of the user's mood after each answer (never spoken)
+conversation/brain.py    Shared helpers and the Claude brain
 conversation/brain_local.py Free brain: Gemma 3 on the laptop through Ollama
-conversation/companion.py Chooses online or offline, answers on a background thread
+conversation/companion.py Chooses online or offline, answers on a background thread, memory commands
+memory/diary.py          The diary: what Theia remembers about the user, day to day
+alerts/watcher.py        "Tell me when you see a bus": looks out for one thing
 core/pipeline.py         Per-frame work shared by the desktop app and the web server
 server/app.py            Web server for the /live page (WebSocket, access code)
 server/session.py        One website visitor: same pipeline, voice and brain as desktop
@@ -141,7 +172,9 @@ tests/                   Smoke tests (python -m tests.test_stage_a,
                          python -m tests.test_stage_b,
                          python -m tests.test_stage_c,
                          python -m tests.test_stage_d,
-                         python -m tests.test_web_server <code> with the server running)
+                         python -m tests.test_stage_d_plus,
+                         python -m tests.test_web_server <code> with the server running;
+                         python -m tests.eval_conversation checks the real local brain)
 docs/decision_log.md     Design decisions and reasons
 ```
 
@@ -161,6 +194,29 @@ docs/decision_log.md     Design decisions and reasons
       answers as a fallback)
 - [x] **Web mode** – the `/live` page on the website: phone camera and microphone,
       Theia's voice from this laptop, access code, one visitor at a time
+- [x] **Stage D+ – Theia as a friend** (quiet unless asked, "tell me when you see...",
+      one style guide and example conversations for both brains, a quiet mood guess,
+      and a diary so Theia remembers you from day to day)
 - [ ] Stage E – Voice navigation
 
 Theia never recognises or identifies people. It only says that someone is there.
+
+## How to teach Theia
+
+Theia's way of talking lives in two plain-text files, not in code:
+`conversation/style_guide.py` (the rules) and `conversation/examples.py` (example
+conversations). Examples teach the small model far more than rules do. To change
+how Theia sounds:
+
+1. Talk to Theia, or run `python -m tests.eval_conversation` (needs Ollama), and
+   note an answer you didn't like.
+2. Add an example to `examples.py` showing what Theia *should* have said: what
+   you said, what the camera saw, and the reply. Keep it to three sentences or
+   fewer, numbers in words, no metres, no "safe".
+3. Run `python -m tests.test_stage_d_plus`. It checks every example follows the
+   rules and that the whole prompt still fits (it prints the size; keep it under
+   about 3,500 tokens, or raise `LOCAL_CONTEXT` in `config.py`).
+4. Run `python -m tests.eval_conversation` again and compare the score.
+
+Warnings are different: their wording is fixed in `persona/persona.py` and is
+never written by a model.
