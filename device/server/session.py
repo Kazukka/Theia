@@ -32,7 +32,8 @@ class Session:
         self.speaker = Speaker(shared.engine, WebPlayer(send))
         self.speaker.cache = shared.warnings  # pre-generated warning audio
         self.speaker.start()
-        self.companion = Companion(self.speaker)
+        # Never the diary: website visitors are not the user.
+        self.companion = Companion(self.speaker, remember=False)
         shared.models.detector.reset_tracking()  # don't inherit the last visitor's objects
         self.pipeline = Pipeline(shared.models, self.speaker, log=print)
         self.companion.watcher = self.pipeline.watcher   # "tell me when you see..."

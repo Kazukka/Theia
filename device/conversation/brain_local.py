@@ -34,7 +34,7 @@ from world_state import Scene
 class LocalBrain:
     name = "local"
 
-    def __init__(self) -> None:
+    def __init__(self, memory: str = "") -> None:
         import ollama  # imported here so the app still starts if the package is missing
 
         self.client = ollama.Client(host=config.OLLAMA_HOST, timeout=60)
@@ -47,7 +47,7 @@ class LocalBrain:
                                f"(run: ollama pull {config.LOCAL_MODEL})")
         except Exception:
             raise RuntimeError("Ollama is not running (install it from ollama.com and start it)")
-        self.system = system_prompt()  # Phase 4 adds what Theia remembers
+        self.system = system_prompt(memory)  # style guide + what Theia remembers
         self.history: list[dict] = []
         self.last_prompt_tokens = 0    # what Ollama read last time (prompt_eval_count)
 

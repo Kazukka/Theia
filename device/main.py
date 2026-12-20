@@ -179,6 +179,9 @@ def main() -> None:
                 print(f"Could not preload the local brain: {error}")
     else:
         print(f"Conversation: offline answers only ({companion.offline_reason})")
+    if companion.diary is not None:
+        print(f"Memory: on ({config.DIARY_PATH})")
+    companion.follow_up()  # maybe one gentle line about recent days, in the background
     listener = Listener(transcriber, speaker, on_start=companion.cancel)
 
     camera = None
@@ -260,8 +263,10 @@ def main() -> None:
         listener.close()
         cv2.destroyAllWindows()
         # Let any warning finish, then say goodbye and wait for it to be heard.
+        # The diary is written meanwhile (never longer than DIARY_WRITE_TIMEOUT_S).
         speaker.wait_until_idle(timeout=8)
         speaker.say(persona.goodbye(config.USER_NAME, datetime.now()))
+        companion.close()
         speaker.wait_until_idle(timeout=8)
         speaker.close()
         print(f"{config.APP_NAME} closed.")

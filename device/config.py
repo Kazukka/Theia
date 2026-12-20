@@ -198,6 +198,22 @@ BRAIN_IMAGE_WIDTH = 768
 # How many earlier question-and-answer pairs Claude remembers.
 BRAIN_HISTORY_TURNS = 8
 
+# ---------------- Memory (the diary) ----------------
+# Theia remembers the user from day to day: facts they share, how they like
+# it to behave, and one short entry per day (mood, a summary, things to
+# follow up). Plain text in a JSON file on this laptop, never photos or
+# audio, never committed to git. False = remember nothing.
+# Never used in web/server mode: website visitors are not the user.
+REMEMBER = True
+MEMORY_DIR = os.path.join(APP_DIR, "user_memory")
+DIARY_PATH = os.path.join(MEMORY_DIR, "diary.json")
+DIARY_DAYS_KEPT = 30            # older days are deleted
+DIARY_DAYS_IN_PROMPT = 7        # days the brain is reminded of
+DIARY_MAX_ITEMS = 30            # facts or preferences kept at most
+DIARY_WRITE_EVERY = 8           # exchanges between diary updates
+DIARY_WRITE_TIMEOUT_S = 20.0    # quitting never waits longer than this
+FOLLOW_UP_DAYS = 3              # the morning follow-up looks this far back
+
 # ---------------- Web server (the website's /live page) ----------------
 # Start with: set THEIA_ACCESS_CODE=... then python -m server
 # The server only listens on this computer; a Cloudflare tunnel makes it

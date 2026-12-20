@@ -64,14 +64,14 @@ def scene_summary(scene: Scene) -> str:
 
 
 class Brain:
-    def __init__(self) -> None:
+    def __init__(self, memory: str = "") -> None:
         import anthropic  # imported here so the app still starts if the package is missing
 
         self.anthropic = anthropic
         # Reads ANTHROPIC_API_KEY from the environment; fails at the first
         # question (not here) if it's missing, so Theia can still start.
         self.client = anthropic.Anthropic(max_retries=1, timeout=30.0)
-        self.system = system_prompt()  # Phase 4 adds what Theia remembers
+        self.system = system_prompt(memory)  # style guide + what Theia remembers
         self.history: list[dict] = []  # text-only past turns, newest last
 
     def ask(self, text: str, lang: str, frame: np.ndarray, scene: Scene,

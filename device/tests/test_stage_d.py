@@ -142,7 +142,7 @@ def test_companion_offline() -> None:
     config.BRAIN = "off"
     try:
         speaker = RecordingSpeaker()
-        companion = Companion(speaker)
+        companion = Companion(speaker, remember=False)
         assert not companion.online and "off" in companion.offline_reason
         companion.respond("What's around me?", "en", FRAME, ROOM)
         # A new question cancels the old answer, so wait for this one first.
@@ -167,7 +167,7 @@ def test_claude_needs_key() -> None:
     brain_setting = config.BRAIN
     config.BRAIN = "claude"
     try:
-        companion = Companion(RecordingSpeaker())
+        companion = Companion(RecordingSpeaker(), remember=False)
         assert not companion.online and "ANTHROPIC_API_KEY" in companion.offline_reason
     finally:
         config.BRAIN = brain_setting
