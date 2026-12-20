@@ -4,13 +4,15 @@
  * model is involved, so warnings are fast and predictable.
  *
  * Hazards first (something moving towards the user, or an obstacle close and
- * ahead), at most one per update; they interrupt other speech. Each object is
+ * ahead), at most one per update; they interrupt other speech. In quiet mode
+ * (announceNew = false, the default) that is all. Otherwise each object is
  * announced once, after CONFIRM_S, and the same kind of thing not again for
  * SAME_KIND_COOLDOWN_S.
  */
 
 import {
   ANNOUNCE_GAP_S,
+  ANNOUNCE_NEW_OBJECTS,
   CLOSE_REPEAT_S,
   CONFIRM_S,
   HAZARD_COOLDOWN_S,
@@ -47,7 +49,10 @@ export class Announcer {
   private lastClose = new Map<string, number>();
   private lastNormal = -Infinity;
 
-  constructor(private pick = persona.randomPick) {}
+  constructor(
+    private pick = persona.randomPick,
+    public announceNew = ANNOUNCE_NEW_OBJECTS,
+  ) {}
 
   update(scene: Scene, now: number): Utterance[] {
     const tracked = scene.objects;
@@ -67,6 +72,12 @@ export class Announcer {
       this.lastKind.set(hazard.label, now);
     }
 
+    if (!this.announceNew) {
+      // Quiet mode: hazards only. Mark what's here, so switching descriptions
+      // on later doesn't list everything at once.
+      for (const o of tracked) this.announced.add(o.trackId);
+      return said;
+    }
     const fresh = this.pickNew(tracked, now);
     if (fresh.length && now - this.lastNormal >= ANNOUNCE_GAP_S) {
       const items = fresh.map((o) => ({

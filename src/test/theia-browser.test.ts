@@ -126,7 +126,7 @@ describe("Theia in the browser: persona", () => {
 
 describe("Theia in the browser: what to say and when", () => {
   it("announces each thing once, keeps cooldowns and gaps", () => {
-    const a = new Announcer(first);
+    const a = new Announcer(first, true);
     const chair = obj(1);
     expect(a.update(scene(chair), 0)).toEqual([]); // not confirmed yet
     expect(a.update(scene(chair), 1)).toHaveLength(1);
@@ -138,7 +138,7 @@ describe("Theia in the browser: what to say and when", () => {
     const said = a.update(scene(chair, someone), 8);
     expect(said[0]?.text.toLowerCase()).toContain("someone");
 
-    const b = new Announcer(first);
+    const b = new Announcer(first, true);
     b.update(scene(obj(10)), 0);
     expect(b.update(scene(obj(10)), 1)).toHaveLength(1);
     const p = obj(11, "person", "ahead");
@@ -148,7 +148,7 @@ describe("Theia in the browser: what to say and when", () => {
   });
 
   it("warns first about what is coming, then what is close ahead, with cooldowns", () => {
-    const a = new Announcer(first);
+    const a = new Announcer(first, true);
     const near = obj(5, "chair", "ahead", { nearness: "close", closeness: 0.9 });
     const coming = obj(6, "person", "to your right", { approaching: true, closeness: 0.5 });
     let said = a.update(scene(near, coming), 0);
@@ -160,7 +160,7 @@ describe("Theia in the browser: what to say and when", () => {
     expect(a.update(scene(near, coming), HAZARD_COOLDOWN_S + 0.1)[0]?.hazard).toBe(true);
 
     // Someone standing still in front, re-found with new ids: not repeated until CLOSE_REPEAT_S.
-    const d = new Announcer(first);
+    const d = new Announcer(first, true);
     expect(d.update(scene(obj(20, "person", "ahead", { nearness: "close" })), 0)[0]?.hazard).toBe(
       true,
     );
@@ -177,7 +177,7 @@ describe("Theia in the browser: what to say and when", () => {
     ).toBe(true);
 
     // A cup close ahead isn't a hazard; a chair can't come towards you.
-    const b = new Announcer(first);
+    const b = new Announcer(first, true);
     const cup = obj(7, "cup", "ahead", { nearness: "close" });
     const chair = obj(8, "chair", "to your left", { approaching: true });
     expect(b.update(scene(cup, chair), 0).some((u) => u.hazard)).toBe(false);

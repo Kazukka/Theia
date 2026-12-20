@@ -12,15 +12,22 @@
  */
 
 import { Announcer, ViewMonitor } from "./announcer";
-import { answer } from "./answers";
+import { answer, thingAskedAbout } from "./answers";
 import { allowed, clean, contextMessage, HISTORY_TURNS, type Turn } from "./brain";
 import type { BrainReply, BrainRequest } from "./brain.worker";
-import { MIN_FRAME_GAP_MS, MIN_SPEECH_S, MIC_RATE, type VoiceEngine } from "./config";
+import {
+  ANNOUNCE_NEW_OBJECTS,
+  MIN_FRAME_GAP_MS,
+  MIN_SPEECH_S,
+  MIC_RATE,
+  type VoiceEngine,
+} from "./config";
 import type { EarsReply, EarsRequest } from "./ears.worker";
 import { Microphone } from "./microphone";
 import * as persona from "./persona";
 import { World, type Scene } from "./scene";
 import { Speaker } from "./speaker";
+import { splitWatchTag } from "./style";
 import type { DepthPicture, VisionReply, VisionRequest } from "./vision.worker";
 import type { VoiceReply, VoiceRequest } from "./voice.worker";
 
@@ -80,6 +87,7 @@ export class TheiaBrowser {
   private talking = false;
   private nextHeardId = 1;
   private watchFor: { label: string; until: number } | null = null;
+  private describeNew = ANNOUNCE_NEW_OBJECTS; // false = quiet: hazards only
   private frameTimer = 0;
 
   constructor(private events: DemoEvents) {}
@@ -171,7 +179,7 @@ export class TheiaBrowser {
     );
     this.speaker.say(persona.randomPick(persona.WEB_GREETINGS));
     this.world.reset();
-    this.announcer = new Announcer();
+    this.announcer = new Announcer(undefined, this.describeNew);
     this.view = new ViewMonitor();
     this.sendFrame();
   }
@@ -193,6 +201,12 @@ export class TheiaBrowser {
     this.interruptBrain();
     this.history = [];
     this.events.onMood(null);
+  }
+
+  /** Describe new things as they appear (true), or only warn about hazards (false). */
+  setDescribeNew(on: boolean): void {
+    this.describeNew = on;
+    this.announcer.announceNew = on;
   }
 
   startTalking(): void {
@@ -260,7 +274,11 @@ export class TheiaBrowser {
       // Dropped: the user started talking again, or pressed Stop.
       const wanted = this.running && this.asking === id;
       if (reply.type === "sentence") {
-        const sentence = clean(reply.text);
+        // "[watch: bus]": the brain asks to look out for something.
+        const [text, thing] = splitWatchTag(reply.text);
+        const label = wanted && thing ? thingAskedAbout(thing.toLowerCase(), this.labels) : null;
+        if (label) this.watchFor = { label, until: performance.now() / 1000 + WATCH_FOR_S };
+        const sentence = clean(text);
         if (!wanted || !sentence || !allowed(sentence)) return;
         if (!spoken) this.events.onMood(null);
         spoken += (spoken ? " " : "") + sentence;

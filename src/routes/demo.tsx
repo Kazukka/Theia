@@ -68,6 +68,8 @@ function Demo() {
   const [earsReady, setEarsReady] = useState(false);
   const [talking, setTalking] = useState(false);
   const [showDepth, setShowDepth] = useState(false);
+  // Quiet by default, like the laptop: only hazard warnings unless asked.
+  const [describeNew, setDescribeNew] = useState(false);
   const [speed, setSpeed] = useState("");
   const [mirror, setMirror] = useState(false);
   const [mood, setMood] = useState<"listening" | "thinking" | null>(null);
@@ -143,6 +145,7 @@ function Demo() {
         },
       });
     }
+    engine.current.setDescribeNew(describeNew);
     if (video.current) void engine.current.start(video.current, voice);
   }
 
@@ -331,8 +334,19 @@ function Demo() {
                   <p id="demo-talk-help" className="quiet-note">
                     Press and hold this button (or hold Space or Enter on it) while you speak, then
                     let go. Try “Hi Theia, how are you?”, “What’s around me?”, “Is the way clear?”,
-                    “Where is the door?” or “Tell me a joke.”
+                    “Tell me when you see a chair” or “Tell me a joke.”
                   </p>
+                  <label className="demo-toggle">
+                    <Switch
+                      checked={describeNew}
+                      onCheckedChange={(on) => {
+                        setDescribeNew(on);
+                        engine.current?.setDescribeNew(on);
+                      }}
+                    />
+                    Describe new things as they appear (off: Theia stays quiet and only warns about
+                    hazards, like a friend would)
+                  </label>
                   <label className="demo-toggle">
                     <Switch checked={showDepth} onCheckedChange={setShowDepth} />
                     Show how near things are (depth view)

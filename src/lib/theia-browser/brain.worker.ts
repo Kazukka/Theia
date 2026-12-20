@@ -15,7 +15,8 @@
  */
 
 import { BRAIN_MAX_TOKENS, BRAIN_MODEL, BRAIN_REVISION, ORT_WASM_PATH } from "./config";
-import { SENTENCE_END, SYSTEM_PROMPT, type Turn } from "./brain";
+import { SENTENCE_END, type Turn } from "./brain";
+import { exampleTurns, GUIDE } from "./style";
 
 export type BrainRequest =
   { type: "load" } | { type: "ask"; id: number; messages: Turn[] } | { type: "stop" };
@@ -94,7 +95,7 @@ async function ask(id: number, messages: Turn[]) {
   const stop = new lib.InterruptableStoppingCriteria();
   stopping = stop;
   const inputs = tokenizer.apply_chat_template(
-    [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+    [{ role: "system", content: GUIDE }, ...exampleTurns(), ...messages],
     { add_generation_prompt: true, return_dict: true },
   ) as Record<string, unknown>;
 

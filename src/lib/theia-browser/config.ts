@@ -30,6 +30,9 @@ export const TRACK_FORGET_S = 3.0;
 export const TRACK_MATCH_IOU = 0.3;
 
 // ---- Announcements ----
+// Quiet by default, like the laptop (device/config.py): only hazards are
+// spoken unasked. The demo has a switch to describe new things as well.
+export const ANNOUNCE_NEW_OBJECTS = false;
 export const ANNOUNCE_GAP_S = 2.5;
 export const SAME_KIND_COOLDOWN_S = 20.0;
 export const HAZARD_COOLDOWN_S = 6.0;

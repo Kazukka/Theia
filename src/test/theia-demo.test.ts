@@ -14,6 +14,7 @@ describe("Theia concept rules", () => {
       "Voice output",
       "Conversation",
       "Live web demo",
+      "A friend: quiet, watchful, remembers",
     ]);
     expect(
       developmentPhases.filter((phase) => phase.status === "planned").map((phase) => phase.name),
