@@ -186,6 +186,9 @@ OLLAMA_HOST = "http://127.0.0.1:11434"
 LOCAL_MODEL = "gemma3:4b"
 LOCAL_SEND_IMAGE = True       # False = answer from the detector's list only (faster)
 LOCAL_KEEP_ALIVE = "30m"      # keep the model loaded between questions
+# Ollama's context window in tokens. Its default (2048) would silently cut
+# the style guide and examples; the whole prompt is about 3,500 tokens.
+LOCAL_CONTEXT = 8192
 
 # Claude brain.
 BRAIN_MODEL = "claude-opus-5-5"

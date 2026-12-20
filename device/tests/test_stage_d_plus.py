@@ -5,6 +5,10 @@ Phase 1, quiet by default:
   - a busy room produces no speech; hazards still warn at once
   - "tell me when you see X" is said once, then Theia stops watching
   - "is there a chair?", "anything near me?", "what's on my left?" offline
+Phase 2, how Theia talks:
+  - every example reply follows the wording rules, in at most three sentences
+  - both brains send the same style guide and examples; num_ctx is set
+  - the whole prompt stays within the token budget (printed)
 
 No models, camera or microphone needed.
 
@@ -13,13 +17,18 @@ Run from the device folder:
 """
 
 import random
+import re
 from datetime import datetime
+from types import SimpleNamespace
 
 import numpy as np
 
 import config
 from alerts.announcer import Announcer
 from alerts.watcher import Watcher
+from conversation import examples, style_guide
+from conversation.brain import Brain
+from conversation.brain_local import LocalBrain
 from conversation.companion import Companion, split_watch_tag
 from conversation.local import local_reply
 from conversation.words import stop_watch_request, thing_asked_about, watch_request
@@ -209,11 +218,129 @@ def test_local_answers_follow_the_rules() -> None:
             assert answer[0].isupper() and answer[-1] in ".?", (question, answer)
 
 
+# ---------------- How Theia talks ----------------
+
+SENTENCE = re.compile(r"[^.!?।]+[.!?।]+")
+MACHINE = re.compile(r"as an ai|assist|great question|^sure\b|language model", re.IGNORECASE)
+TOKEN_BUDGET = 3500
+
+
+def test_examples_follow_the_rules() -> None:
+    assert 25 <= len(examples.EXAMPLES) <= 30, len(examples.EXAMPLES)
+    for said, sees, lang, reply, when in examples.EXAMPLES:
+        spoken, _ = split_watch_tag(reply)
+        assert not BANNED.search(spoken), reply
+        assert not MACHINE.search(spoken), reply
+        assert "*" not in spoken and "\n" not in spoken, reply
+        if spoken != "-":
+            sentences = SENTENCE.findall(spoken)
+            assert 1 <= len(sentences) <= 3, (len(sentences), reply)
+            assert "".join(sentences).strip() == spoken.strip(), reply  # nothing left over
+        assert lang in ("en", "hi")
+    # Hindi and Hinglish replies are written in Devanagari for the Hindi voice.
+    for said, sees, lang, reply, when in examples.EXAMPLES:
+        if lang == "hi":
+            assert re.search(r"[\u0900-\u097F]", reply), reply
+
+
+def test_examples_turns() -> None:
+    turns = examples.example_turns()
+    assert [t["role"] for t in turns] == ["user", "assistant"] * (len(examples.EXAMPLES) + 2)
+    assert turns[0]["content"] == examples.START and turns[-2]["content"] == examples.END
+    # Same format as a real question.
+    said, sees, lang, reply, when = examples.EXAMPLES[1]
+    assert turns[4]["content"] == f"[Time: {when}. Detector sees: {sees}. Language heard: {lang}.]\n{said}"
+    # The serious-case helpline is in the guide, in words.
+    assert "one four four one six" in style_guide.GUIDE and "Tele MANAS" in style_guide.GUIDE
+
+
+class FakeOllama:
+    """Records chat() calls and streams back a short answer."""
+
+    def __init__(self) -> None:
+        self.calls = []
+
+    def chat(self, **request):
+        self.calls.append(request)
+        if not request.get("stream"):
+            return SimpleNamespace(message=SimpleNamespace(content="Hi."))
+        return iter([SimpleNamespace(done=False, prompt_eval_count=None,
+                                     message=SimpleNamespace(content="Hello there. ")),
+                     SimpleNamespace(done=True, prompt_eval_count=3210,
+                                     message=SimpleNamespace(content="How are you?"))])
+
+
+def local_brain(client) -> LocalBrain:
+    b = LocalBrain.__new__(LocalBrain)   # skip __init__: no Ollama needed
+    b.client = client
+    b.system = style_guide.system_prompt()
+    b.history = []
+    b.last_prompt_tokens = 0
+    return b
+
+
+def test_both_brains_share_guide_and_examples() -> None:
+    # Local brain: system prompt, then the examples, then the question.
+    fake = FakeOllama()
+    b = local_brain(fake)
+    said = []
+    answer = b.ask("hi", "en", FRAME, scene(), said.append)
+    assert said == ["Hello there.", "How are you?"], said
+    request = fake.calls[-1]
+    messages = request["messages"]
+    assert messages[0] == {"role": "system", "content": style_guide.system_prompt()}
+    assert messages[1:-1] == examples.example_turns()
+    assert messages[-1]["content"].endswith("]\nhi")
+    assert request["options"]["num_ctx"] == config.LOCAL_CONTEXT == 8192
+    assert b.last_prompt_tokens == 3210 and answer == "Hello there. How are you?"
+    b.warm_up()
+    assert fake.calls[-1]["options"]["num_ctx"] == config.LOCAL_CONTEXT  # same window: no reload
+
+    # Claude brain: the same guide as the system prompt, the same examples first.
+    sent = {}
+
+    class FakeStream:
+        text_stream = iter(["Hi there."])
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get_final_message(self):
+            return SimpleNamespace(stop_reason="end_turn")
+
+    def stream(**request):
+        sent.update(request)
+        return FakeStream()
+
+    c = Brain.__new__(Brain)
+    c.client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
+    c.system = style_guide.system_prompt()
+    c.history = []
+    c.ask("hi", "en", FRAME, scene(), lambda s: None)
+    assert sent["system"][0]["text"] == style_guide.system_prompt()
+    assert sent["messages"][:-1] == examples.example_turns()
+
+
+def test_prompt_budget() -> None:
+    memory = ("Likes: filter coffee, cricket on the radio. Takes the bus at nine on weekdays.\n"
+              "Yesterday: felt low after a hard exam; open thread: exam results on Friday.")
+    turns = examples.example_turns()
+    text = style_guide.system_prompt(memory) + "".join(t["content"] for t in turns)
+    tokens = style_guide.estimate_tokens(text, turns=len(turns) + 1)
+    print(f"  prompt + examples + sample memory: about {tokens} tokens (budget {TOKEN_BUDGET})")
+    assert tokens <= TOKEN_BUDGET, tokens
+
+
 if __name__ == "__main__":
     for test in (test_quiet_is_the_default, test_busy_room_is_quiet, test_hazards_still_instant,
                  test_descriptions_can_be_switched_back_on, test_watch_words, test_watch_fires_once,
                  test_watch_gives_up, test_companion_sets_watch, test_brain_watch_tag,
-                 test_local_answers, test_local_answers_follow_the_rules):
+                 test_local_answers, test_local_answers_follow_the_rules,
+                 test_examples_follow_the_rules, test_examples_turns,
+                 test_both_brains_share_guide_and_examples, test_prompt_budget):
         test()
         print(f"PASS {test.__name__}")
     print("Stage D+ smoke test passed.")

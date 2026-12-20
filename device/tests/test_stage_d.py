@@ -25,6 +25,7 @@ import numpy as np
 import config
 from conversation.brain import Brain, frame_to_jpeg_base64, scene_summary
 from conversation.companion import Companion, speaking_language
+from conversation.style_guide import system_prompt
 from persona import persona
 from tests.test_stage_b import obj, scene
 
@@ -65,6 +66,7 @@ class FakeClient:
 def fake_brain(chunks, stop_reason="end_turn") -> Brain:
     b = Brain.__new__(Brain)  # skip __init__: no real client needed
     b.client = FakeClient(chunks, stop_reason)
+    b.system = system_prompt()
     b.history = []
     return b
 
